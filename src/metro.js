@@ -68,7 +68,7 @@ export function buildMetro(city) {
   const carGeo = car.build(); const carMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.75, side: THREE.DoubleSide });
   // a train about every 3 km of track, the two tracks of a line running opposite ways
   const CARS = 6, GAP = 21.4; const trains = []; tracks.forEach((t, i) => { const n = Math.max(1, Math.min(6, Math.round(t.len / 3000))); for (let q = 0; q < n && trains.length < 36; q++) trains.push({ t, dir: i % 2 ? -1 : 1, s: i || q ? (t.len * (q + 0.35 + 0.3 * ((i * 7 + q * 3) % 5) / 5)) / n : -200, wait: trains.length === 1 ? 45 : 0, speed: 15 }); });
-  const inst = new THREE.InstancedMesh(carGeo, carMat, CARS * trains.length); inst.castShadow = true; inst.frustumCulled = false; group.add(inst);
+  const inst = new THREE.InstancedMesh(carGeo, carMat, CARS * trains.length); inst.castShadow = true; inst.frustumCulled = false; group.add(inst); group.userData.mover = inst; /* the viaduct stands still, the trains do not: see shadows.js */
   const M = new THREE.Matrix4(), Qt = new THREE.Quaternion(), Ps = new THREE.Vector3(), Sc = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
   // cam (optional): trains far from it are moved along but not drawn
   function update(dt, cam) {

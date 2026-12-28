@@ -6,14 +6,15 @@ import { makeGroundStore } from './ground.js';
 import { makeFacadeTextures, makeFacadeMaterial } from './facades.js';
 import { makePost } from './post.js';
 import { PHONE } from './device.js';
+import { splitShadows } from './shadows.js';
 
 const Q = new URLSearchParams(location.search);
 const canvas = document.getElementById('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.get('ao') === '0', /* otherwise the smoothing is done in post.js's own buffer */ powerPreference: 'high-performance' });
 const DPR = Math.min(window.devicePixelRatio || 1, Q.has('dpr') ? +Q.get('dpr') : 1.5);
 renderer.setPixelRatio(DPR); renderer.setSize(innerWidth, innerHeight);
-renderer.outputColorSpace = THREE.SRGBColorSpace; { const tm = Q.get('tm') || 'neutral'; renderer.toneMapping = tm === 'aces' ? THREE.ACESFilmicToneMapping : tm === 'agx' ? THREE.AgXToneMapping : THREE.NeutralToneMapping; renderer.toneMappingExposure = +(Q.get('exp') || (tm === 'aces' ? 0.92 : tm === 'agx' ? 1.25 : 1.02)); }
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace; { const tm = Q.get('tm') || 'neutral'; renderer.toneMapping = tm === 'aces' ? THREE.ACESFilmicToneMapping : tm === 'agx' ? THREE.AgXToneMapping : THREE.NeutralToneMapping; renderer.toneMappingExposure = +(Q.get('exp') || (tm === 'aces' ? 0.92 : tm === 'agx' ? 1.25 : 0.98)); }
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 setAniso(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
 
 const scene = new THREE.Scene();
@@ -29,13 +30,14 @@ const skyHaze = new THREE.Mesh(new THREE.SphereGeometry(5200, 32, 16), new THREE
   vertexShader: 'varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: 'varying vec3 vDir; uniform vec3 uCol; uniform vec2 uA; void main() { float h = clamp(vDir.y, 0.0, 1.0); float a = mix(uA.x, uA.y, smoothstep(0.0, 0.55, h)); gl_FragColor = vec4(uCol * 1.3, a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
 skyHaze.frustumCulled = false; skyHaze.renderOrder = -10; scene.add(skyHaze);
-const sun = new THREE.DirectionalLight(0xffecd0, 5.2);
+const sun = new THREE.DirectionalLight(0xffdfb6, 5.9);
 sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.06;
-const SH = 115; Object.assign(sun.shadow.camera, { left: -SH, right: SH, top: SH, bottom: -SH, near: 10, far: 900 }); sun.shadow.camera.updateProjectionMatrix();
+const SH = 88; Object.assign(sun.shadow.camera, { left: -SH, right: SH, top: SH, bottom: -SH, near: 10, far: 900 }); sun.shadow.camera.updateProjectionMatrix();
 scene.add(sun, sun.target);
 const sunDir = new THREE.Vector3(0.45, 0.72, 0.35).normalize();
 
 const state = { mode: 'intro', t: 0, world: null, chunks: [], view: 1500 };
+const shadows = splitShadows({ scene, renderer, sun, sunDir, state }); state.shadows = shadows;
 window.__ride = { scene, camera, renderer, state, THREE, sun, skyHaze };
 
 const go = document.getElementById('go');
@@ -51,7 +53,7 @@ async function loadSky() {
   const dir = new THREE.Vector3(Math.sin(theta) * Math.cos(phi), Math.cos(theta), Math.sin(theta) * Math.sin(phi)); if (!tex.flipY) dir.y = Math.cos(theta);
   { let r = 0, g = 0, b = 0, n = 0; const yy = Math.floor(h * 0.485); for (let x = 0; x < w; x += 8) { const i = (yy * w + x) * 4; const f = (k) => (half ? THREE.DataUtils.fromHalfFloat(d[i + k]) : d[i + k]); r += Math.min(f(0), 4); g += Math.min(f(1), 4); b += Math.min(f(2), 4); n++; } HAZE.setRGB((r / n) * 0.9, (g / n) * 0.9, (b / n) * 0.9); scene.fog.color.copy(HAZE); window.__ride.haze = HAZE; }
   sunDir.copy(dir).normalize(); if (sunDir.y < 0.25) { sunDir.y = 0.45; sunDir.normalize(); }
-  scene.background = tex; scene.environment = tex; scene.backgroundIntensity = 0.98; scene.environmentIntensity = 0.5; import('./vehicles.js').then((m) => m.setVehicleEnvironment(tex)); // sky fill kept well under the sun, so shade reads as shade
+  scene.background = tex; scene.environment = tex; scene.backgroundIntensity = 0.98; scene.environmentIntensity = 0.62; import('./vehicles.js').then((m) => m.setVehicleEnvironment(tex)); // sky fill kept well under the sun, so shade reads as shade
   window.__ride.sunDir = sunDir;
 }
 
@@ -77,9 +79,20 @@ const fly = { x: 0, y: 260, z: 520, yaw: 0, pitch: -0.5, keys: {} };
 addEventListener('keydown', (e) => { fly.keys[e.code] = true; }); addEventListener('keyup', (e) => { fly.keys[e.code] = false; });
 window.__ride.fly = fly;
 
-const post = Q.get('ao') === '0' ? null : makePost(renderer, scene, camera); window.__ride.post = post;
+const post = Q.get('ao') === '0' ? null : makePost(renderer, scene, camera, { sunDir, haze: HAZE }); window.__ride.post = post;
 const clock = new THREE.Clock();
-function frame() { requestAnimationFrame(frame); tickOnce(Math.min(0.05, clock.getDelta())); }
+// When a computer cannot keep up, the city is drawn a little smaller and enlarged again (the writing on the screen stays sharp); with time to
+// spare it goes back up. Some screens only show 30 pictures a second whatever is drawn (a laptop saving its battery): if drawing smaller has
+// not made it any quicker, the full picture comes back and stays for a while.
+const STEPS = [1, 0.85, 0.72, 0.6]; let level = 0, avg = 16, slow = 0, calm = 0, patience = 6, settle = 2, before = 0, up = 99, hold = 0, rest = 60; state.quality = () => STEPS[level];
+function pace(ms, dt) {
+  if (!post || Q.has('fixed') || document.hidden || ms > 120) return; avg += (ms - avg) * 0.06; if (state.mode !== 'ride') { settle = 2; return; }
+  up += dt; if (hold > 0) { hold -= dt; return; } if (settle > 0) { settle -= dt; return; } const to = (l) => { level = l; post.setScale(STEPS[l]); settle = 1.5; slow = calm = 0; };
+  if (avg > 23) { calm = 0; slow += dt; if (slow < 1) return;
+    if (level < STEPS.length - 1) { if (!level) before = avg; if (up < 5) patience = Math.min(120, patience * 3); up = 99; to(level + 1); }
+    else if (avg > before * 0.9) { to(0); hold = rest; rest = Math.min(900, rest * 3); } }
+  else { slow = 0; if (avg < 18.2) { calm += dt; if (level && calm > patience) { to(level - 1); up = 0; } } else calm = Math.max(0, calm - dt); } }
+function frame() { requestAnimationFrame(frame); const d = clock.getDelta(); pace(d * 1000, d); tickOnce(Math.min(0.05, d)); }
 renderer.info.autoReset = false;
 function tickOnce(dt) {
   renderer.info.reset(); state.t += dt;
@@ -92,7 +105,7 @@ function tickOnce(dt) {
   skyHaze.position.copy(camera.position); if (state.farPlane) { state.farPlane.position.x = camera.position.x; state.farPlane.position.z = camera.position.z; }
   { const hy = Math.min(1, Math.max(0, (camera.position.y - 15) / 250)); const f0 = state.fog0 ?? 0.0007; scene.fog.density = f0 + (Math.min(f0, 0.00034) - f0) * hy; }
   // shadow box follows the eye
-  const c = camera.position; if (sun.userData.cx !== undefined) sun.target.position.set(sun.userData.cx, 0, sun.userData.cz); else sun.target.position.set(c.x, 0, c.z); sun.position.copy(sun.target.position).addScaledVector(sunDir, sun.userData.dist || 400); sun.target.updateMatrixWorld();
+  const c = camera.position; shadows.update(camera, dt);
   // show only chunks near enough to matter
   const view = state.view; for (const g of state.chunks) { if (!g.userData.lazyM) { g.userData.lazyM = 1; g.updateMatrixWorld = skipHidden; } const d = Math.hypot(g.userData.x - c.x, g.userData.z - c.z); g.visible = d < (g.userData.range || view) && d >= (g.userData.minRange || 0); }
   if (post) post.render(); else renderer.render(scene, camera);

@@ -136,13 +136,13 @@ export async function extend(ctx) {
     } else if (state.mode === 'land') {
       landT += dt; const t = clamp(landT / LAND, 0, 1), e = t * t * t * (t * (t * 6 - 15) + 10); bike.update(dt); bike.applyCamera(eye, dt); toQ.copy(eye.quaternion);
       camera.position.lerpVectors(fromP, eye.position, e); camera.position.y += Math.sin(t * Math.PI) * 26 * (1 - t); camera.quaternion.slerpQuaternions(fromQ, toQ, smooth(0.15, 1, t)); camera.fov = lerp(52, 70, e); camera.near = clamp((camera.position.y - 6) * 0.045, 0.08, 14); camera.updateProjectionMatrix(); if (window.__ride.post) window.__ride.post.smooth = 0.86 * clamp(1 - t * 2.5, 0, 1);
-      state.view = lerp(3200, 1500, e); setShadow(clamp(camera.position.y * 2.4, 115, 820));
+      state.view = lerp(3200, 1500, e); setShadow(clamp(camera.position.y * 2.4, 88, 820));
       if (t >= 1) { state.mode = 'ride'; bike.enabled = true; hud.hidden = false; camera.near = 0.08; camera.updateProjectionMatrix(); if (window.__ride.post) window.__ride.post.smooth = 0; }
     } else {
       sun.userData.cx = undefined; if (camera.near !== 0.08) { camera.near = 0.08; camera.updateProjectionMatrix(); if (window.__ride.post) window.__ride.post.smooth = 0; }
       /* the streets just ahead are still being built (a fast ride into a part of the city that has not arrived): the ride waits at the edge rather than run onto nothing */
       { const fx = Math.sin(bike.h), fz = -Math.cos(bike.h), la = (bike.v < 0 ? -1 : 1) * (6 + Math.abs(bike.v) * 0.25), was = held; held = !tiles.ready(bike.x + fx * la, bike.z + fz * la) || !tiles.ready(bike.x, bike.z); if (held && !was) { tiles.stats.held++; if (sayEl) { sayEl.textContent = 'Loading the streets ahead…'; sayEl.hidden = false; clearTimeout(sayT); } } else if (!held && was && sayEl) sayEl.hidden = true; }
-      if (!held) bike.update(dt); bike.applyCamera(camera, dt); guns.update(dt); state.view = PHONE ? 1100 : 1500; setShadow(115); updateHud(dt); sinkFade(); getInNote(); if (pcard) pcard.update(dt, bike.x, bike.z, bike.h, bike.v, camera);
+      if (!held) bike.update(dt); bike.applyCamera(camera, dt); guns.update(dt); state.view = PHONE ? 1100 : 1500; setShadow(88); updateHud(dt); sinkFade(); getInNote(); if (pcard) pcard.update(dt, bike.x, bike.z, bike.h, bike.v, camera);
     }
     if (clutter) clutter.update(dt, camera); if (W.litter) W.litter.update(camera);
     if (traffic) traffic.update(dt, bike, camera);
