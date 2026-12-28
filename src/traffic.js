@@ -2,6 +2,7 @@ import { THREE, Grid, hash, clamp, damp, run } from './core.js';
 import { buildVehicleGeometry, createVehicleMaterials } from './vehicles.js';
 import { makeSolid, reach } from './physics.js';
 import { makeTopple, lieTable } from './topple.js';
+import { patchDents, addDent } from './dents.js';
 
 // Traffic keeps left, as in India. Vehicles near the rider are simulated on the road graph;
 // parked ones are placed once along the kerbs and drawn when close.
@@ -47,14 +48,15 @@ export function buildTraffic({ scene, roads, ground, city, W }) {
   // Shadows are drawn from separate casters so the detailed meshes are never drawn twice: the
   // reduced shape for near vehicles, the coarse one for the rest. A caster has no instances
   // during the picture pass (so it costs no draw call) and gets them just for the shadow pass.
-  const VM = createVehicleMaterials(), casterMat = new THREE.MeshBasicMaterial();
+  const VM = createVehicleMaterials(); for (const k of ['paint', 'trim', 'glass', 'chrome', 'lights', 'interior', 'plate']) patchDents(VM[k], k); const casterMat = new THREE.MeshBasicMaterial();
   const NEAR_IN = 18, NEAR_OUT = 22, MID_IN = 68, MID_OUT = 78, SHADOW_R = 125;
   const NEAR_CAP = { hatch: 14, sedan: 10, suv: 10, auto: 14, bus: 4, scooter: 40, motorbike: 40, tempo: 6 };
   const group = new THREE.Group(); scene.add(group); const pools = {};
   const mk = (geo, mat, cap, colored, shadow = true) => { const im = new THREE.InstancedMesh(geo, mat, cap); im.count = 0; im.frustumCulled = false; im.castShadow = shadow; im.receiveShadow = true; if (colored) { im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); } group.add(im); return im; };
   const caster = (geo, cap) => { const im = new THREE.InstancedMesh(geo, casterMat, cap); im.count = 0; im.frustumCulled = false; im.castShadow = true; im.userData.n = 0; im.onBeforeShadow = function () { this.count = this.userData.n; }; im.onAfterShadow = function () { this.count = 0; }; group.add(im); return im; };
   const outline = (g) => { const arr = ['paint', 'trim', 'glass'].map((k) => g[k].attributes.position.array); const pos = new Float32Array(arr.reduce((a, b) => a + b.length, 0)); let o = 0; for (const a of arr) { pos.set(a, o); o += a.length; } const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); return out; };
-  const level = (g, names, cap) => { const meshes = []; let paint = null; for (const name of names) { const geo = g[name]; if (!geo || !geo.attributes.position.count) continue; const im = mk(geo, VM[name], cap, name === 'paint' || name === 'far', false); if (name === 'glass') im.renderOrder = 2; if (im.instanceColor) paint = im; meshes.push(im); } return { n: 0, cap, meshes, paint }; };
+  const dentA = (cap) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); return a; };
+  const level = (g, names, cap) => { const meshes = []; let paint = null; const can = !names.includes('far'), dA = can ? dentA(cap) : null, dB = can ? dentA(cap) : null; for (const name of names) { const geo = g[name]; if (!geo || !geo.attributes.position.count) continue; if (can) { geo.setAttribute('aDentA', dA); geo.setAttribute('aDentB', dB); } const im = mk(geo, VM[name], cap, name === 'paint' || name === 'far', false); if (name === 'glass') im.renderOrder = 2; if (im.instanceColor) paint = im; meshes.push(im); } return { n: 0, cap, meshes, paint, dA, dB, dn: false, dnow: false }; };
   for (const [kind, def] of Object.entries(KIND)) { const g0 = buildVehicleGeometry(kind, 0), g1 = buildVehicleGeometry(kind, 1), g2 = buildVehicleGeometry(kind, 2), nc = NEAR_CAP[kind];
     pools[kind] = { def, g: g0, halfL: g0.length / 2, halfW: g0.width / 2, lv: [level(g0, ['paint', 'trim', 'glass', 'chrome', 'lights', 'interior', 'plate'], nc), level(g1, ['paint', 'trim', 'glass', 'lights'], def.cap), level(g2, ['far'], def.cap)], shNear: { n: 0, cap: nc, im: caster(outline(g1), nc) }, shFar: { n: 0, cap: def.cap, im: caster(g2.far, def.cap) } }; }
   // The riders list belongs to the people (W.people, built after the traffic): looked up when first needed, or handed in with setPeople.
@@ -137,6 +139,7 @@ export function buildTraffic({ scene, roads, ground, city, W }) {
     if (lv === undefined) lv = d < NEAR_IN ? 0 : d < MID_IN ? 1 : 2; else if (lv === 0) { if (d > NEAR_OUT) lv = d > MID_OUT ? 2 : 1; } else if (lv === 1) { if (d < NEAR_IN) lv = 0; else if (d > MID_OUT) lv = 2; } else if (d < MID_IN) lv = d < NEAR_IN ? 0 : 1;
     o.lod = lv; let set = p.lv[lv]; if (set.n >= set.cap) { if (lv !== 0) return; lv = 1; set = p.lv[1]; if (set.n >= set.cap) return; }
     Qt.setFromAxisAngle(up, a); if (o.pitch) { Ql.setFromAxisAngle(rt, -o.pitch); Qt.multiply(Ql); } if (lean) { Ql.setFromAxisAngle(fw, lean); Qt.multiply(Ql); } Ps.set(x - orgX, y, z - orgZ); M.compose(Ps, Qt, One); const i = set.n++; for (const im of set.meshes) im.setMatrixAt(i, M); set.paint.setColorAt(i, col);
+    if (set.dA) { const D = o.dents; if (D) { if (!set.dn && !set.dnow) { set.dA.array.fill(0); set.dB.array.fill(0); } set.dnow = true; } if (D || set.dn || set.dnow) for (let q = 0; q < 4; q++) { set.dA.array[i * 4 + q] = D ? D[q] : 0; set.dB.array[i * 4 + q] = D && D.length > 4 ? D[4 + q] : 0; } }
     if (d < SHADOW_R) { const sh = lv === 0 ? p.shNear : p.shFar; if (sh.n < sh.cap) sh.im.setMatrixAt(sh.n++, M); }
     if (rd) seatPeople(rd, kind, a, lean, d, o); };
 
@@ -158,7 +161,8 @@ export function buildTraffic({ scene, roads, ground, city, W }) {
     for (let ci = cars.length - 1; ci >= 0; ci--) { const c = cars[ci]; const e = c.e, r = e.r;
       if (c.fall) { const f = c.fall; posOn(e, c.s, c.lane, P); const up = topple.tick(c, dt, bike, Math.atan2(P.dx, P.dz)); c.x = f.x; c.z = f.z; c.a = f.a; c.v = 0; c.turn = 0; if (f.still && !f.set) { f.set = true; relocate(c, true); } else if (!f.still) f.set = false;
         if (Math.hypot(bike.x - c.x, bike.z - c.z) > 255) { drop(c); continue; } if (up) { topple.clear(c); c.back = relocate(c, true) > 0.6; c.dodge = c.dodgeT = c.dv = 0; c.next = undefined; c.go = false; } active.push(c); continue; }
-      let target = c.vmax; const left = r.len - c.s; if (left < 14) target = Math.min(target, c.vmax * 0.55 + left * 0.12);
+      if (c.push) { const q = c.push, sp = Math.hypot(q.x, q.z), nx = c.x + q.x * dt, nz = c.z + q.z * dt; if (solid.hit(nx, nz, c.halfW * 0.9) || sp < 0.15) { c.push = null; relocate(c, true); c.back = true; c.next = undefined; c.go = false; } else { c.x = nx; c.z = nz; c.a += q.w * dt; const k = Math.max(0, sp - 6.5 * dt) / sp; q.x *= k; q.z *= k; q.w *= Math.exp(-2.6 * dt); } c.v = 0; c.turn = 0; active.push(c); continue; }
+      let target = c.vmax; if (c.daze > 0) { c.daze -= dt; target = 0; } const left = r.len - c.s; if (left < 14) target = Math.min(target, c.vmax * 0.55 + left * 0.12);
       // near the end it settles where it goes next, and treats what is at the start of that stretch as traffic ahead
       if (left < 30 && c.next === undefined) { c.next = pickNext(c, e); c.go = false; if (c.next) { posOn(c.next, c.nextS0, laneOn(c, c.next), P); c.nextLat = P.lat; } }
       let gap = 1e9; const s0 = c.nextS0 || 0; if (c.next && left < 30) for (const o of c.next.cars) if (o.s > s0 - 1 && Math.abs(o.latE - c.nextLat) < o.halfW + c.halfW + 0.6) gap = Math.min(gap, left + o.s - s0 - o.halfL - c.halfL);
@@ -210,7 +214,7 @@ export function buildTraffic({ scene, roads, ground, city, W }) {
       { const lim = Math.min(1.7, c.v * (c.v < 3 ? 0.5 : 0.34)), wantR = clamp(((c.dodgeT || 0) - (c.dodge || 0)) * 1.5, -lim, lim); c.dv = clamp(damp(c.dv || 0, wantR, 5, dt), -lim, lim); c.dodge = (c.dodge || 0) + c.dv * dt; if (!c.dodgeT && Math.abs(c.dodge) < 0.01) { c.dodge = 0; c.dv = 0; } }
       if (c.s >= r.len) { let next = c.next; if (next === undefined) next = pickNext(c, e); c.next = undefined; c.go = false; if (!next) { drop(c); continue; } const i = e.cars.indexOf(c); if (i >= 0) e.cars.splice(i, 1); c.s += (c.nextS0 || 0) - r.len; c.nextS0 = 0; c.e = next; c.lane = laneOn(c, next); next.cars.push(c); }
       posOn(c.e, c.s, c.lane, P); c.y = P.y; c.pitch = P.sl ? Math.atan(P.sl) : 0; /* on a flyover: up on the deck, nose along the slope */ c.lat = P.lat; c.latE = P.lat + (c.e.r.ow ? 1 : -1) * (c.dodge || 0); if (c.dodge > 0.01) { P.x -= P.dz * c.dodge; P.z += P.dx * c.dodge; } /* The vehicle itself is steered at a point a little further along its line and moves only the way it faces, so a change of lane or of street is driven as a turn and never slid. */
-      { const ex = P.x - c.x, ez = P.z - c.z, el = Math.hypot(ex, ez);
+      if (!(c.daze > 0)) { const ex = P.x - c.x, ez = P.z - c.z, el = Math.hypot(ex, ez);
         if (el < 1.2) c.back = false; if (el > (c.back ? 30 : 7)) { c.x = damp(c.x, P.x, 6, dt); c.z = damp(c.z, P.z, 6, dt); c.a = Math.atan2(P.dx, P.dz); c.turn = 0; } // lost its line altogether (a turn back at a dead end): put it back
         else { const L = 2.2 + c.v * 0.35; let da = Math.atan2(ex + P.dx * L, ez + P.dz * L) - c.a; while (da > Math.PI) da -= 6.2832; while (da < -Math.PI) da += 6.2832;
           const sp = Math.max(0, Math.min(c.v * 1.6 + 1.2, c.v + (ex * Math.sin(c.a) + ez * Math.cos(c.a)) * 2.5)), most = (sp / Math.min(6, Math.max(1.6, c.halfL * 1.6))) * dt; // its ground speed (its own, plus catching up with its place), and the tightest it can turn at that speed
@@ -226,13 +230,13 @@ export function buildTraffic({ scene, roads, ground, city, W }) {
     for (const c of active) { if (c.fall) { const f = c.fall; put(c.kind, f.x, f.y - topple.under(c.kind, f.L), f.z, f.a, f.L, c.col, null, c); continue; } const two = c.kind === 'scooter' || c.kind === 'motorbike'; put(c.kind, c.x, c.y || 0, c.z, c.a, two ? clamp(-c.turn * 0.8, -0.35, 0.35) : 0, c.col, rd, c); }
     for (const p of topple.down.slice()) topple.tick(p, dt, bike);
     for (const p of nearParked) { colr.set(p.c); if (p.fall) { const f = p.fall; put(p.kind, f.x, f.y - topple.under(p.kind, f.L), f.z, f.a, f.L, colr, null, p); } else put(p.kind, p.x, 0, p.z, p.a, p.lean, colr, null, p); } // parked: nobody on them
-    for (const k in pools) { const p = pools[k]; for (const set of p.lv) { for (const im of set.meshes) { im.count = set.n; im.visible = set.n > 0; if (set.n) im.instanceMatrix.needsUpdate = true; } if (set.n) set.paint.instanceColor.needsUpdate = true; }
+    for (const k in pools) { const p = pools[k]; for (const set of p.lv) { for (const im of set.meshes) { im.count = set.n; im.visible = set.n > 0; if (set.n) im.instanceMatrix.needsUpdate = true; } if (set.n) set.paint.instanceColor.needsUpdate = true; if (set.dA && (set.dnow || set.dn)) { if (!set.dnow) { set.dA.array.fill(0); set.dB.array.fill(0); } set.dA.needsUpdate = set.dB.needsUpdate = true; } set.dn = set.dnow; set.dnow = false; }
       for (const sh of [p.shNear, p.shFar]) { sh.im.userData.n = sh.n; sh.im.visible = sh.n > 0; if (sh.n) sh.im.instanceMatrix.needsUpdate = true; } }
   }
   // does a circle at x,z touch a vehicle?
-  let hitCar = null; // the moving vehicle the last hits() found, if it was one
-  function hits(x, z, rad, y = 0) { hitCar = null; for (const c of active) { if (Math.abs((c.y || 0) - y) > 2.2) continue; /* one is on a flyover, the other under it */ if (c.fall) { if (topple.touch(c, x, z, rad)) { hitCar = c; return true; } continue; } const fx = Math.sin(c.a), fz = Math.cos(c.a); const rx = x - c.x, rz = z - c.z; const al = rx * fx + rz * fz, sd = rx * fz - rz * fx; if (Math.abs(al) < c.halfL + rad && Math.abs(sd) < c.halfW + rad) { hitCar = c; return true; } }
-    if (y > 2.2) return false; for (const p of topple.down) if (topple.touch(p, x, z, rad)) { hitCar = p; return true; } for (const p of nearParked) { if (p.fall || Math.abs(p.x - x) > 6 || Math.abs(p.z - z) > 6) continue; const fx = Math.sin(p.a), fz = Math.cos(p.a); const rx = x - p.x, rz = z - p.z; const al = rx * fx + rz * fz, sd = rx * fz - rz * fx; if (Math.abs(al) < p.hl + rad && Math.abs(sd) < p.hw + rad) { if (lies[p.kind]) { hitCar = p; p.v = 0; } return true; } } return false; }
+  let hitAny = null, hitCar = null; // hitAny: whatever vehicle the last hits() found; hitCar: the moving vehicle the last hits() found, if it was one
+  function hits(x, z, rad, y = 0) { hitCar = hitAny = null; for (const c of active) { if (Math.abs((c.y || 0) - y) > 2.2) continue; /* one is on a flyover, the other under it */ if (c.fall) { if (topple.touch(c, x, z, rad)) { hitCar = hitAny = c; return true; } continue; } const fx = Math.sin(c.a), fz = Math.cos(c.a); const rx = x - c.x, rz = z - c.z; const al = rx * fx + rz * fz, sd = rx * fz - rz * fx; if (Math.abs(al) < c.halfL + rad && Math.abs(sd) < c.halfW + rad) { hitCar = hitAny = c; return true; } }
+    if (y > 2.2) return false; for (const p of topple.down) if (topple.touch(p, x, z, rad)) { hitCar = hitAny = p; return true; } for (const p of nearParked) { if (p.fall || Math.abs(p.x - x) > 6 || Math.abs(p.z - z) > 6) continue; const fx = Math.sin(p.a), fz = Math.cos(p.a); const rx = x - p.x, rz = z - p.z; const al = rx * fx + rz * fz, sd = rx * fz - rz * fx; if (Math.abs(al) < p.hl + rad && Math.abs(sd) < p.hw + rad) { hitAny = p; if (lies[p.kind]) { hitCar = p; p.v = 0; } return true; } } return false; }
   // a two-wheeler that is run into goes over: o is what hits() found, (dx, dz) the speed the blow gives it
   const knock = (o, dx, dz, from) => { if (!o || !lies[o.kind]) return false; topple.knock(o, dx, dz, from, o.row === undefined); return true; };
   // what was drawn last frame, for tuning: vehicles per level and the triangles they cost
@@ -242,5 +246,9 @@ export function buildTraffic({ scene, roads, ground, city, W }) {
     const rd = riderList(); out.riders = nRiders; out.riderTris = rd ? rd.tris : 0; out.riderShadowTris = rd ? rd.shadowTris : 0; return out; }
   // everything at once (the old way, and the test pages): a city whose roads are all there from the start
   if (roads.list.length) { const t = addRoads(roads.list); run(parkSteps(roads.list)); run(settleSteps(roads.list, null, t)); }
-  return { update, hits, knock, topple, events, cars, active, get parkedCount() { return nParked; }, parkStats, parked, get badLanes() { return badLanes; }, laneOk, get edges() { return edges; }, nodes, addRoads, removeRoads, parkSteps, unpark, settleSteps, get hitCar() { return hitCar; }, get tees() { return nTee; }, group, stats, get nearParked() { return nearParked; }, setPeople(p) { peopleRef = p; } };
+  // a dent in the bodywork at (wx, wz), depth metres deep
+  const dent = (o, wx, wz, depth, y = 0) => { const p = pools[o.kind], dx = wx - o.x, dz = wz - o.z, s = Math.sin(o.a), k = Math.cos(o.a); return addDent(o.dents || (o.dents = []), 2, dx * k - dz * s, dx * s + dz * k, y || (o.kind === 'bus' ? 0.85 : o.kind === 'tempo' ? 0.75 : 0.58), p.halfL, p.halfW, depth); };
+  // a car that is hit is pushed the way of the blow, turns with it, and its driver stops for a moment before going on
+  const shove = (c, dx, dz, wx, wz) => { const l = Math.hypot(dx, dz); if (l < 0.8 || c.fall || !c.e) return; const k = Math.min(1, 9 / l), tq = ((wz - c.z) * dx - (wx - c.x) * dz) / (c.halfL * c.halfL + 0.6); c.push = { x: dx * k + Math.sin(c.a) * c.v * 0.6, z: dz * k + Math.cos(c.a) * c.v * 0.6, w: clamp(tq * k * 0.8, -3, 3) }; c.v = 0; c.daze = 2 + Math.min(4, l * 0.5); };
+  return { update, hits, get hitAny() { return hitAny; }, dent, shove, knock, topple, events, cars, active, get parkedCount() { return nParked; }, parkStats, parked, get badLanes() { return badLanes; }, laneOk, get edges() { return edges; }, nodes, addRoads, removeRoads, parkSteps, unpark, settleSteps, get hitCar() { return hitCar; }, get tees() { return nTee; }, group, stats, get nearParked() { return nearParked; }, setPeople(p) { peopleRef = p; } };
 }

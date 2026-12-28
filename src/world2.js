@@ -14,6 +14,7 @@ import { waterTime } from './materials.js';
 import { RIDES, RIDE_IDS, ridePictures } from './rides.js';
 import { buildPeople } from './people.js';
 import { buildFar } from './far.js';
+import { makeDebris } from './debris.js';
 
 export async function extend(ctx) {
   const { scene, camera, state, city, index, roads, ground, mats, say, tick, sun, Q, canvas } = ctx;
@@ -51,6 +52,7 @@ export async function extend(ctx) {
 
   window.__ride.audio = audio;
   // ---------- the bike, and where the ride begins: the Brigade Road end of Church Street, facing west ----------
+  W.debris = makeDebris({ scene, W });
   const bike = new Bike(W); W.bike = bike; window.__ride.bike = bike;
   if (TOUCH) makeTouchPad({ bike });
   { const vb = document.getElementById('viewBtn'); if (vb) { const lab = () => { vb.textContent = bike.view === 'tpp' ? 'View: behind' : bike.ride && bike.ride.kind === 'supercar' ? 'View: driver' : 'View: rider'; }; bike.viewLabel = lab; lab(); bike.onView = lab; vb.addEventListener('click', () => { if (bike.enabled) bike.toggleView(); vb.blur(); }); } }
@@ -141,6 +143,7 @@ export async function extend(ctx) {
     if (traffic) traffic.update(dt, bike, camera);
     if (people.riders && state.mode !== 'intro') { if (!traffic) people.riders.begin(); bike.seatRider(people.riders, camera); }
     people.update(dt, state.mode === 'intro' ? { x: 1e6, z: 1e6 } : bike);
+    W.debris.update(dt, camera);
     if (audio) audio.update(dt, bike, W, traffic);
     bike.events.length = 0; if (traffic) traffic.events.length = 0;
   };

@@ -35,6 +35,7 @@ export class Bike {
   setRide(id, keepPlace) {
     let R = RIDES[id] || RIDES.cycle;
     if (R.kind && !this.motors[R.id]) { try { const mo = makeMotor(R); mo.root.visible = false; if (mo.wheelbase > 0.5) { R.wb = mo.wheelbase; R.rearB = mo.rearB; } this.motors[R.id] = mo; this.group.add(mo.root); } catch (e) { console.warn(R.name + ' not built (' + e.message + ')'); R = RIDES.cycle; } }
+    if (this.motors[R.id] && this.motors[R.id].mend) this.motors[R.id].mend(); // picked again: as new
     if (R === this.ride) return R.id;
     this.ride = R; this.rideId = R.id; this.halfL = R.halfL; this.halfW = R.halfW; this.motor = R.kind ? this.motors[R.id] : null; this.model.root.visible = !R.kind; for (const k in this.motors) this.motors[k].root.visible = k === R.id;
     this.eye = (R.kind && this.motor && this.motor.eye && (R.kind === 'supercar' ? this.motor.eye : [0, this.motor.eye[1], this.motor.eye[2]])) || R.eye; this.v = 0; this.lean = 0; this.leanV = 0; this.pitch = 0; this.pitchV = 0; this.steer = 0; this.delta = 0; this.gear = 0; this.shift = 0; this.rev = 0; this.throttle = 0; this.camYaw = null; this.camDist = R.cam.d; this.touching = 0; this.lookYaw = 0; this.lookPitch = 0;
@@ -55,9 +56,14 @@ export class Bike {
   place(x, z, h) { this.x = x; this.z = z; this.h = h; this.v = 0; this.y = this.restY(x, z); this.targetY = this.y; this.slope = 0; }
   // does a circle of radius rad at (x, z) touch anything solid: walls, trunks, street furniture, people, vehicles, the edge of the map?
   solidAt(x, z, rad) { const w = this.ctx, B = w.meta.bound; if (x < B.x0 + 30 || x > B.x1 - 30 || z < B.z0 + 30 || z > B.z1 - 30) return true; if (!this.solid) this.solid = makeSolid(w);
-    this.hitCar = null; const F = w.fly; if (F && F.solid(x, z, rad, this.y)) return true;
-    if (this.y > 1.7) { if (w.traffic && w.traffic.hits(x, z, rad, this.y)) { this.hitCar = w.traffic.hitCar; return true; } return false; } // up on a flyover: the street below is not in the way
-    if (this.solid.hit(x, z, rad) || (w.people && w.people.hits && w.people.hits(x, z, rad))) return true; if (w.traffic && w.traffic.hits(x, z, rad, this.y)) { this.hitCar = w.traffic.hitCar; return true; } return false; }
+    this.hitCar = null; this.hitObj = null; const F = w.fly; if (F && F.solid(x, z, rad, this.y)) return true;
+    if (this.y > 1.7) { if (w.traffic && w.traffic.hits(x, z, rad, this.y)) { this.hitCar = w.traffic.hitCar; this.hitObj = w.traffic.hitAny; return true; } return false; } // up on a flyover: the street below is not in the way
+    if (this.solid.hit(x, z, rad) || (w.people && w.people.hits && w.people.hits(x, z, rad))) return true; if (w.traffic && w.traffic.hits(x, z, rad, this.y)) { this.hitCar = w.traffic.hitCar; this.hitObj = w.traffic.hitAny; return true; } return false; }
+  // what a knock leaves behind: (rx, rz) is where it landed from the vehicle's middle, hard the change of its speed, closing the speed they met at
+  wreck(rx, rz, fx, fz, hard, closing, dvx, dvz, car, thing, R) { const M = R.mass || 100, T = this.ctx.traffic, D = this.ctx.debris, wx = this.x + rx, wz = this.z + rz, two = thing && (thing.kind === 'scooter' || thing.kind === 'motorbike'), big = M > 600;
+    let own = 0; if (big && this.motor && this.motor.hurt) { own = clamp((two ? closing * 0.35 - 1 : hard - 1.6) * 0.028, 0, 0.3); if (own > 0.012) this.motor.hurt(rx * Math.cos(this.h) + rz * Math.sin(this.h), rx * fx + rz * fz, own); }
+    let its = 0; if (thing && !two && T.dent) { const mo = MASS[thing.kind] || 1200, dv = (closing * 1.26 * M) / (M + mo); its = clamp((dv - 0.9) * 0.034, 0, 0.36); if (its > 0.012) T.dent(thing, wx, wz, its); if (car && T.shove) T.shove(car, (-dvx * M) / mo, (-dvz * M) / mo, wx, wz); }
+    if (D && this.y < 3) { const d = Math.max(own, its), vx = fx * this.v * 0.5, vz = fz * this.v * 0.5, y = this.y + 0.55; if (d > 0.07) { D.shards(wx, y, wz, vx, vz, Math.round(8 + d * 110)); D.shards(wx, y, wz, vx, vz, Math.round(d * 40), [0.05, 0.05, 0.055], 0.035); if (big) D.sparks(wx, y - 0.2, wz, vx, vz, Math.round(6 + d * 60)); for (let i = 0; i < 2 + d * 8; i++) D.puff(wx, y, wz, vx * 0.3, 0.3, vz * 0.3, 0.2, 0.9, 0.7 + d * 1.5, [0.55, 0.52, 0.48], 0.35); } else if (big && two && closing > 4) D.sparks(wx, y - 0.3, wz, vx, vz, 12); } }
   // the height something put down at (x, z) stands at: on the deck when the nearest road there is a flyover, else road or kerb
   restY(x, z) { const w = this.ctx, F = w.fly; if (F && F.count) { const n = w.roads.nearest(x, z, 9); if (n && n.r.h) { const h = F.heightOn(n); if (h > 0.3 && n.d < n.r.w / 2) return h; } } return w.ground.onRoad(x, z) ? 0 : KERB; }
   blocked(x, z) {
@@ -133,7 +139,7 @@ export class Bike {
       // a cycle loses a good part of its way and wobbles, a car hardly notices. Slower than that they are in the way like anything else.
       if (Math.abs(this.v) > 1.1 && this.y < 1.7 && this.ctx.people && this.ctx.people.strike) { const M = R.mass || 100, vx = fx * this.v + this.slx, vz = fz * this.v + this.slz; let hit = 0; for (const pr of PR) hit += this.ctx.people.strike(this.x + fx * pr[0], this.z + fz * pr[0], pr[1], vx, vz, M / 100);
         if (hit) { const sp = Math.abs(this.v); this.v *= M / (M + 55 * Math.min(2, hit)); this.manV = sp; this.events.push('person'); this.bump = Math.max(this.bump || 0, clamp((sp * 18) / M, 0.12, 0.9)); this.pitchV += two ? 0.12 : 0.02; if (two) this.leanV += (this.steer > 0 ? -1 : this.steer < 0 ? 1 : Math.sin(this.dist * 7) > 0 ? 1 : -1) * clamp(sp * 0.22, 0.4, 1.6); } }
-      let px = 0, pz = 0, turn = 0, n = 0, pa = 0, prad = 0; let car = null; for (const pr of PR) { const cx = this.x + fx * pr[0], cz = this.z + fz * pr[0], rad = pr[1]; if (!this.solidAt(cx, cz, rad)) continue; if (this.hitCar) car = this.hitCar;
+      let px = 0, pz = 0, turn = 0, n = 0, pa = 0, prad = 0; let car = null, thing = null; for (const pr of PR) { const cx = this.x + fx * pr[0], cz = this.z + fz * pr[0], rad = pr[1]; if (!this.solidAt(cx, cz, rad)) continue; if (this.hitCar) car = this.hitCar; if (this.hitObj) thing = this.hitObj;
         let ox = 0, oz = 0, got = false; for (let ring = 1; ring <= 24 && !got; ring++) { const d = ring <= 8 ? ring * 0.06 : 0.48 + (ring - 8) * 0.16; let ax = 0, az = 0; for (let k = 0; k < 16; k++) { const dx = RING[k * 2], dz = RING[k * 2 + 1]; if (!this.solidAt(cx + dx * d, cz + dz * d, rad)) { ax += dx; az += dz; got = true; } }
           if (got) { const l = Math.hypot(ax, az); if (l > 0.01) { ox = (ax / l) * d; oz = (az / l) * d; } else got = false; } }
         if (!got) continue; px += ox; pz += oz; n++; pa += pr[0]; prad += rad; turn += ((ox * Math.cos(this.h) + oz * Math.sin(this.h)) * Math.sign(pr[0])) / R.front; }
@@ -152,7 +158,8 @@ export class Bike {
           const dvx = jn * nx + jt * tx, dvz = jn * nz + jt * tz, wvx = fx * this.v + this.slx + dvx, wvz = fz * this.v + this.slz + dvz, hard = Math.hypot(dvx, dvz);
           this.spin = clamp(this.spin + (jn * rn + jt * rt) / KK2, -(R.spinMax || 5), R.spinMax || 5); this.v = wvx * fx + wvz * fz; this.slx = wvx - this.v * fx; this.slz = wvz - this.v * fz;
           if (car && this.ctx.traffic.knock) { const k = (R.mass || 100) / mo; this.ctx.traffic.knock(car, -dvx * k, -dvz * k, { x: this.x, z: this.z, fx: mx, fz: mz, heavy: (R.mass || 100) > 600 }); } // a scooter or a motorbike goes over
-          this.hitDv = hard; if (hard > 2.4) this.events.push('crash'); this.bump = Math.max(this.bump || 0, clamp(hard / 7, 0.3, 1.8)); this.stun = Math.max(this.stun, clamp(hard / 22, 0, 0.9)); this.pitchV += clamp(-(dvx * fx + dvz * fz) * 0.02, -0.5, 0.5);
+          this.wreck(rx, rz, fx, fz, hard, -vn, dvx, dvz, car, thing, R);
+          if (hard > 2.4) { this.hitDv = this.events.includes('crash') ? Math.max(this.hitDv, hard) : hard; this.events.push('crash'); } // the hardest knock of this frame is the one that is heard this.bump = Math.max(this.bump || 0, clamp(hard / 7, 0.3, 1.8)); this.stun = Math.max(this.stun, clamp(hard / 22, 0, 0.9)); this.pitchV += clamp(-(dvx * fx + dvz * fz) * 0.02, -0.5, 0.5);
           if (car && hard > 1) car.v = Math.max(0, car.v - hard * (1 - share) * 0.6); // the one it ran into is slowed too
           if (two && hard > 1.5) { this.leanV += (dvx * Math.cos(this.h) + dvz * Math.sin(this.h) > 0 ? -1 : 1) * clamp(hard * 0.55, 0.8, 4.5); /* knocked over towards the side away from the blow: it rocks as far as its lowest parts allow and comes back up, it is never laid on the road */ if (hard > (R.fall || 4)) this.stun = Math.max(this.stun, 0.55); }
         } else

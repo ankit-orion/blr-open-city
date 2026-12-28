@@ -327,5 +327,61 @@
   "loop": false,
   "seconds": 0.62,
   "channels": 1
+ },
+ "smash_1": {
+  "file": "smash_1.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 1.75,
+  "channels": 1
+ },
+ "glass_1": {
+  "file": "glass_1.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 1.95,
+  "channels": 1
+ },
+ "clank_1": {
+  "file": "clank_1.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.32,
+  "channels": 1
+ },
+ "clank_2": {
+  "file": "clank_2.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.42,
+  "channels": 1
+ },
+ "shot_1": {
+  "file": "shot_1.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 1.35,
+  "channels": 1
+ },
+ "casing_1": {
+  "file": "casing_1.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.9,
+  "channels": 1
+ },
+ "casing_2": {
+  "file": "casing_2.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.95,
+  "channels": 1
+ },
+ "gun_out": {
+  "file": "gun_out.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.52,
+  "channels": 1
  }
 }

@@ -1,5 +1,6 @@
 import { THREE } from './core.js';
 import * as V from './vehicles.js';
+import { patchDents, addDent, OWN } from './dents.js';
 
 // What the player can ride: the cycle (built in bikemodel.js), a motorbike and a supercar (built in vehicles.js).
 // Speeds in m/s, lengths in metres. `probes` are the circles the vehicle is to anything solid: [metres ahead of its
@@ -45,8 +46,8 @@ export const RIDE_IDS = ['cycle', 'moto', 'car'];
 let mats = null;
 const materials = () => { if (!mats) { try { mats = V.createVehicleMaterials(); } catch (e) { const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d'); g.fillStyle = '#e8e8e4'; g.fillRect(0, 0, 8, 8); mats = V.createVehicleMaterials({ plateTexture: new THREE.CanvasTexture(c) }); } } return mats; };
 const PARTS = ['paint', 'trim', 'glass', 'chrome', 'lights', 'interior', 'plate'];
-function partGroup(parts, paint) {
-  const g = new THREE.Group(), M = materials();
+function partGroup(parts, paint, M = materials()) {
+  const g = new THREE.Group();
   for (const name of PARTS) { const geo = parts && parts[name]; if (!geo || !geo.attributes || !geo.attributes.position || !geo.attributes.position.count) continue;
     const m = new THREE.Mesh(geo, name === 'paint' ? paint : M[name]); m.castShadow = name !== 'glass'; m.receiveShadow = true; if (name === 'glass') m.renderOrder = 2; g.add(m); }
   return g;
@@ -61,7 +62,10 @@ export function makeMotor(ride) {
   const paint = M.paint.clone(); paint.color.setHex(ride.color); if (ride.kind === 'supercar') { paint.roughness = 0.22; paint.metalness = 0.55; paint.clearcoat = 1; paint.clearcoatRoughness = 0.04; paint.envMapIntensity = 1.9; } else if (ride.kind === 'cruiser') { paint.roughness = 0.28; paint.metalness = 0.3; }
   const root = new THREE.Group(); root.name = ride.kind; const turn = new THREE.Group(); turn.rotation.y = Math.PI; root.add(turn); // vehicles.js faces +z with its left on +x
   // the body sits on its springs (it rolls and pitches a little about a point near axle height); the wheels stay on the road
-  const bodyG = new THREE.Group(); turn.add(bodyG); bodyG.add(partGroup(P.body, paint));
+  const bodyG = new THREE.Group(); turn.add(bodyG); const dents = [], uDent = { value: Array.from({ length: OWN }, () => new THREE.Vector4()) };
+  // the car's body can be dented (its wheels, drawn with the same materials, cannot: the body has a set of its own)
+  if (ride.kind === 'supercar') { const B = {}; for (const k of PARTS) if (M[k]) { B[k] = (k === 'paint' ? paint : M[k]).clone(); if (k !== 'paint') { B[k].onBeforeCompile = M[k].onBeforeCompile; B[k].customProgramCacheKey = M[k].customProgramCacheKey; B[k].userData = M[k].userData; } patchDents(B[k], k, uDent); } bodyG.add(partGroup(P.body, B.paint, B)); }
+  else bodyG.add(partGroup(P.body, paint));
   // a motorcycle's fork, bars, lamp and front mudguard turn together about the steering head, and carry the front wheel
   let fork = null;
   if (P.fork) { const f = P.fork, g = new THREE.Group(); g.position.set(f.pivot[0], f.pivot[1], f.pivot[2]); const inner = new THREE.Group(); inner.add(partGroup(f.parts, paint)); g.add(inner); bodyG.add(g); fork = { inner, pivot: f.pivot, axis: new THREE.Vector3(f.axis[0], f.axis[1], f.axis[2]).normalize() }; }
@@ -73,6 +77,9 @@ export function makeMotor(ride) {
   let zf = 0, zr = 0, nf = 0, nr = 0; for (const w of P.wheels) { if (w.steer) { zf += w.z; nf++; } else { zr += w.z; nr++; } } zf /= nf || 1; zr /= nr || 1;
   const car = ride.kind === 'supercar', HC = car ? 0.32 : 0.3;
   const api = { root, turn, bodyG, wheels, hand, fork, anchors: A, length: P.length, width: P.width, height: P.height, wheelbase: zf - zr, rearB: -zr, seat: P.anchors && P.anchors.seat ? new THREE.Vector3(...P.anchors.seat) : null, eye: at(A.eye),
+    // a blow at (right, ahead) of its middle, metres; depth: how far the metal is pushed in. mend(): as new
+    dents, hurt(right, ahead, depth, y = 0.5) { if (ride.kind !== 'supercar') return false; const ok = addDent(dents, OWN, -right, ahead, y, P.length / 2, P.width / 2, depth, 0.36); if (ok) for (let i = 0; i < OWN; i++) uDent.value[i].fromArray(i * 4 < dents.length ? dents : [0, 0, 0, 0], i * 4 < dents.length ? i * 4 : 0); return ok; },
+    mend() { dents.length = 0; for (const v of uDent.value) v.set(0, 0, 0, 0); },
     // roll: metres travelled; delta: the front wheel's steering angle, radians, + to the right; pitch: + nose up; bodyRoll: + top to the right
     pose(roll, delta, pitch = 0, bodyRoll = 0) {
       for (const w of wheels) { w.spin.rotation.x = roll / w.radius; if (w.steer && car) w.pivot.rotation.y = -delta; }
