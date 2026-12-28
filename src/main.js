@@ -107,7 +107,7 @@ function tickOnce(dt) {
   // shadow box follows the eye
   const c = camera.position; shadows.update(camera, dt);
   // show only chunks near enough to matter
-  const view = state.view; for (const g of state.chunks) { if (!g.userData.lazyM) { g.userData.lazyM = 1; g.updateMatrixWorld = skipHidden; } const d = Math.hypot(g.userData.x - c.x, g.userData.z - c.z); g.visible = d < (g.userData.range || view) && d >= (g.userData.minRange || 0); }
+  const view = state.view; for (const g of state.chunks) { if (!g.userData.lazyM) { g.userData.lazyM = 1; if (!Object.hasOwn(g, 'updateMatrixWorld')) g.updateMatrixWorld = skipHidden; /* the trees have one of their own: it picks the ones near by to be drawn in full */ } const d = Math.hypot(g.userData.x - c.x, g.userData.z - c.z); g.visible = d < (g.userData.range || view) && d >= (g.userData.minRange || 0); }
   if (post) post.render(); else renderer.render(scene, camera);
 }
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (post) post.setSize(); });
