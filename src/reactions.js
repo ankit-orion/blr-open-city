@@ -64,8 +64,24 @@ const CLIPS = {
     [4.55, {}],
   ],
 };
+// thrown off a scooter or a motorbike: it begins as they sat, hands out to the bars, and ends like the fall on the front
+CLIPS.spill = [
+  [0, { Spine: [10, 0, 0], Head: [-4, 0, 0], LArm: [-56, 0, 8], RArm: [-56, 0, -8], LFore: [-24, 0, 0], RFore: [-24, 0, 0], LThigh: [-78, 0, 12], LCalf: [84, 0, 0], RThigh: [-78, 0, -12], RCalf: [84, 0, 0] }],
+  [0.16, { body: [20, 0, 6], Spine: [4, 0, 0], Head: [-20, 0, 0], LArm: [-82, 0, 26], RArm: [-74, 0, -30], LFore: [-22, 0, 0], RFore: [-26, 0, 0], LThigh: [-64, 0, 16], LCalf: [70, 0, 0], RThigh: [-44, 0, -18], RCalf: [62, 0, 0] }],
+  [0.36, { body: [46, 0, 4], Spine: [2, 0, 0], Spine2: [2, 0, 0], Head: [-32, 0, 0], LArm: [-94, 0, 18], RArm: [-100, 0, -20], LFore: [-22, 0, 0], RFore: [-20, 0, 0], LThigh: [-50, 0, 6], LCalf: [70, 0, 0], RThigh: [-26, 0, -8], RCalf: [56, 0, 0], RFoot: [24, 0, 0] }],
+  ...CLIPS.fall_f.filter((k) => k[0] > 0.5),
+];
+// bending down to a machine that lies on the road, and walking it upright by the bars
+CLIPS.lift = [
+  [0, {}],
+  [0.6, { body: [22, 0, 0], Spine: [26, 0, 0], Spine2: [14, 0, 0], Head: [-6, 0, 0], LArm: [-76, 0, 10], RArm: [-76, 0, -10], LFore: [-8, 0, 0], RFore: [-8, 0, 0], LThigh: [-66, 0, 6], LCalf: [58, 0, 0], LFoot: [-14, 0, 0], RThigh: [-36, 0, -6], RCalf: [44, 0, 0], RFoot: [-30, 0, 0] }],
+  [0.8, { body: [22, 0, 0], Spine: [24, 0, 0], Spine2: [13, 0, 0], Head: [-10, 0, 0], LArm: [-76, 0, 10], RArm: [-76, 0, -10], LFore: [-12, 0, 0], RFore: [-12, 0, 0], LThigh: [-66, 0, 6], LCalf: [58, 0, 0], LFoot: [-14, 0, 0], RThigh: [-36, 0, -6], RCalf: [44, 0, 0], RFoot: [-30, 0, 0] }],
+  [1.4, { body: [10, 0, 0], Spine: [12, 0, 0], Spine2: [6, 0, 0], Head: [-4, 0, 0], LArm: [-60, 0, 8], RArm: [-60, 0, -8], LFore: [-20, 0, 0], RFore: [-20, 0, 0], LThigh: [-32, 0, 3], LCalf: [28, 0, 0], LFoot: [-6, 0, 0], RThigh: [-6, 0, -3], RCalf: [14, 0, 0], RFoot: [-18, 0, 0] }],
+  [1.85, { Spine: [5, 0, 0], Head: [4, 0, 0], LArm: [-44, 0, 6], RArm: [-44, 0, -6], LFore: [-22, 0, 0], RFore: [-22, 0, 0] }],
+  [2.3, { Spine: [5, 0, 0], Head: [4, 0, 0], LArm: [-44, 0, 6], RArm: [-44, 0, -6], LFore: [-22, 0, 0], RFore: [-22, 0, 0] }],
+];
 // seconds into the fall at which the body lands (the thud), and between which it lies still
-export const LANDS = { fall_f: 0.62, fall_b: 0.52 };
+export const LANDS = { fall_f: 0.62, fall_b: 0.52, spill: 0.6 };
 
 const NAMES = ['body', 'LThigh', 'LCalf', 'LFoot', 'RThigh', 'RCalf', 'RFoot', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LClavicle', 'LArm', 'LFore', 'LHand', 'RClavicle', 'RArm', 'RFore', 'RHand'];
 // the turns of every joint at time t: a smooth curve through the keys that does not overshoot where a key is held
@@ -83,7 +99,7 @@ export function addReactions(meta, anim, pos, si, sw, op, skel) {
   // where each joint is in the standing pose
   const at = {}; const hip = [0, 1, 2].map((k) => (skel.j.LThigh[1 + k] + skel.j.RThigh[1 + k]) / 2); for (const k of NAMES) { const b = k === 'body' ? skel.root : skel.j[k][0], p = k === 'body' ? hip : skel.j[k].slice(1), o = b * 12; at[k] = [0, 1, 2].map((r) => base[o + r * 4] * p[0] + base[o + r * 4 + 1] * p[1] + base[o + r * 4 + 2] * p[2] + base[o + r * 4 + 3]); }
   const test = []; { const n = pos.length / 3, st = Math.max(1, Math.floor(n / 700)); for (let v = 0; v < n; v += st) if (op[v * 4 + 3] >= 0) test.push(v); } // skin and clothes, not the phone or the helmet
-  let total = 0; for (const id in TRACKS) total += Math.round(TRACKS[id].len * FPS) + 1; const rows0 = meta.animSize[1], out = new Uint16Array((rows0 + total) * W); out.set(anim); let row = rows0;
+  let floor = null, total = 0; for (const id in TRACKS) total += Math.round(TRACKS[id].len * FPS) + 1; const rows0 = meta.animSize[1], out = new Uint16Array((rows0 + total) * W); out.set(anim); let row = rows0;
   const G = Array.from({ length: nb }, () => new THREE.Matrix4()), L = new THREE.Matrix4(), B = new THREE.Matrix4(), E = new THREE.Euler(), R = new Float32Array(W), D = Math.PI / 180;
   for (const id in TRACKS) { const { tr, at: val, len } = TRACKS[id], frames = Math.round(len * FPS) + 1, clip = { id, kind: 'react', row, frames, fps: FPS, len };
     for (let f = 0; f < frames; f++, row++) { const t = f / FPS;
@@ -91,7 +107,7 @@ export function addReactions(meta, anim, pos, si, sw, op, skel) {
         if (nm && tr[nm]) { const c = at[nm]; L.makeRotationFromEuler(E.set(val(nm, 0, t) * D, val(nm, 1, t) * D, val(nm, 2, t) * D, 'YXZ')); const e = L.elements; e[12] = c[0] - (e[0] * c[0] + e[4] * c[1] + e[8] * c[2]); e[13] = c[1] - (e[1] * c[0] + e[5] * c[1] + e[9] * c[2]); e[14] = c[2] - (e[2] * c[0] + e[6] * c[1] + e[10] * c[2]); g.multiply(L); }
         const o = b * 12; B.set(base[o], base[o + 1], base[o + 2], base[o + 3], base[o + 4], base[o + 5], base[o + 6], base[o + 7], base[o + 8], base[o + 9], base[o + 10], base[o + 11], 0, 0, 0, 1).premultiply(g); const e = B.elements; R[o] = e[0]; R[o + 1] = e[4]; R[o + 2] = e[8]; R[o + 3] = e[12]; R[o + 4] = e[1]; R[o + 5] = e[5]; R[o + 6] = e[9]; R[o + 7] = e[13]; R[o + 8] = e[2]; R[o + 9] = e[6]; R[o + 10] = e[10]; R[o + 11] = e[14]; }
       let low = Infinity; for (const v of test) { let y = 0; const x = pos[v * 3], yy = pos[v * 3 + 1], z = pos[v * 3 + 2]; for (let k = 0; k < 4; k++) { const w = sw[v * 4 + k]; if (!w) continue; const o = si[v * 4 + k] * 12 + 4; y += w * (R[o] * x + R[o + 1] * yy + R[o + 2] * z + R[o + 3]); } if (y < low) low = y; } low /= 255;
-      if (f === 0) clip.low = low; for (let b = 0; b < nb; b++) R[b * 12 + 7] -= low - clip.low; // the standing pose is on the ground already: its own lowest point is the ground
+      if (floor === null) floor = low; for (let b = 0; b < nb; b++) R[b * 12 + 7] -= low - floor; // the very first frame is the standing pose, which is on the ground already: its lowest point is the ground
       const o = row * W; for (let i = 0; i < W; i++) out[o + i] = to(R[i]); }
     meta.clips.push(clip); }
   meta.animSize[1] = rows0 + total; return out;

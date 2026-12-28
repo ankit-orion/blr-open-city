@@ -1,6 +1,7 @@
 import { THREE, Grid, hash, clamp, damp, run } from './core.js';
 import { buildVehicleGeometry, createVehicleMaterials } from './vehicles.js';
 import { makeSolid, reach } from './physics.js';
+import { makeTopple, lieTable } from './topple.js';
 
 // Traffic keeps left, as in India. Vehicles near the rider are simulated on the road graph;
 // parked ones are placed once along the kerbs and drawn when close.
@@ -57,8 +58,12 @@ export function buildTraffic({ scene, roads, ground, city, W }) {
   for (const [kind, def] of Object.entries(KIND)) { const g0 = buildVehicleGeometry(kind, 0), g1 = buildVehicleGeometry(kind, 1), g2 = buildVehicleGeometry(kind, 2), nc = NEAR_CAP[kind];
     pools[kind] = { def, g: g0, halfL: g0.length / 2, halfW: g0.width / 2, lv: [level(g0, ['paint', 'trim', 'glass', 'chrome', 'lights', 'interior', 'plate'], nc), level(g1, ['paint', 'trim', 'glass', 'lights'], def.cap), level(g2, ['far'], def.cap)], shNear: { n: 0, cap: nc, im: caster(outline(g1), nc) }, shFar: { n: 0, cap: def.cap, im: caster(g2.far, def.cap) } }; }
   // The riders list belongs to the people (W.people, built after the traffic): looked up when first needed, or handed in with setPeople.
+  const lies = {}; for (const k of ['scooter', 'motorbike']) { const g = buildVehicleGeometry(k, 1); lies[k] = lieTable([g.paint, g.trim]); }
   let peopleRef = null, nRiders = 0; const riderList = () => { const p = peopleRef || (W && W.people) || null; return p && p.riders ? p.riders : null; };
   const Sv = new THREE.Vector3();
+  // who sits on a two-wheeler and where, for the moment they come off it: the same people seatPeople() draws
+  const sitting = (o) => { const S = SEATS[o.kind], an = pools[o.kind].g.anchors.seat, out = [], sa = Math.sin(o.a), ca = Math.cos(o.a); for (let i = 0; i < S.list.length; i++) { const st = S.list[i], sd = o.who * 64 + i; if (st.p !== undefined && hash(sd * 5 + 11) >= st.p) continue; const of = st.o || [0, 0, 0], lz = an[2] + of[2], lx = an[0] + of[0];
+    out.push({ x: o.x + sa * lz + ca * lx, z: o.z + ca * lz - sa * lx, y: o.y || 0, pose: st.pose, seed: sd, helmet: st.helmet && hash(sd * 7 + 3) < st.helmet ? 1 : 0, back: i > 0 }); } return out; };
   // everyone on the vehicle whose matrix is in M: the same people every frame, from the vehicle's own number
   const seatPeople = (rd, kind, a, lean, d, o) => { const S = SEATS[kind]; if (!S || d > S.r) return; const an = pools[kind].g.anchors.seat; if (!S.open && o.lod === 2) return; // the coarse far shape is not see-through
     for (let i = 0; i < S.list.length; i++) { const st = S.list[i], sd = o.who * 64 + i; if (st.p !== undefined && hash(sd * 5 + 11) >= st.p) continue; const of = st.o;
@@ -87,7 +92,7 @@ export function buildTraffic({ scene, roads, ground, city, W }) {
         else { if (clear(s) && clear(s + 4)) { const kind = hv < 0.75 ? 'hatch' : hv < 0.85 ? 'sedan' : hv < 0.94 ? 'suv' : hv < 0.98 ? 'auto' : 'tempo'; roads.at(r, s + 2, side * (r.w / 2 - 1.0), P); park(kind, P.x, P.z, Math.atan2(P.dx, P.dz) + (side < 0 ? Math.PI : 0), KIND[kind].colors[Math.floor(hash(r.i * 5 + s) * KIND[kind].colors.length)], 0, row); } s += 6 + hash(s * 3 + r.i) * 26; }
         if (++n > 400) break; } } }
     placed = null; return mine; }
-  function unpark(mine) { const gone = new Set(mine); for (const it of mine) parked.remove(it, it.x, it.z, it.x, it.z); nParked -= mine.length; nearParked = nearParked.filter((p) => !gone.has(p)); }
+  function unpark(mine) { const gone = new Set(mine); for (const it of mine) if (it.fall) { topple.clear(it); topple.down.splice(topple.down.indexOf(it), 1); } for (const it of mine) parked.remove(it, it.x, it.z, it.x, it.z); nParked -= mine.length; nearParked = nearParked.filter((p) => !gone.has(p)); }
   // roads that have just arrived become stretches of the graph; a road that has not been here before has no parked strips yet
   function addRoads(fresh) { const touched = new Set();
     for (const r of fresh) { if (r.pkL === undefined) { r.pkL = 0; r.pkR = 0; } if (r.k > 3 || r.len < 4 || byRoad.has(r)) continue; const n = r.p.length / 2, a = node(r.p[0], r.p[1]), b = node(r.p[n * 2 - 2], r.p[n * 2 - 1]);
@@ -104,7 +109,7 @@ export function buildTraffic({ scene, roads, ground, city, W }) {
     for (const n of nodes.values()) { if ((i++ & 63) === 0) yield 'k2'; if ((touched && touched.has(n)) || !rect || (n.x > rect.x0 - 70 && n.x < rect.x1 + 70 && n.z > rect.z0 - 70 && n.z < rect.z1 + 70)) fixNode(n); } }
 
   // ---------- moving vehicles ----------
-  const cars = []; const MAXN = 118; let spawnT = 0, seed = 1; const events = []; const active = []; const tmp = [], tmpP = [];
+  const cars = []; const MAXN = 118; let spawnT = 0, seed = 1; const events = []; const topple = makeTopple({ solid, lies, seats: sitting, events, W }); const active = []; const tmp = [], tmpP = [];
   // where a vehicle is on its stretch: on the left of what the parked strips leave of the street
   const posOn = (e, s, lane, out) => { const r = e.r, U = r.w - r.pkL - r.pkR, c0 = (r.pkR - r.pkL) / 2;
     if (r.ow) { const L = Math.max(1, Math.min(e.lanes, Math.floor(U / 2.7))); out.lat = (U * (Math.min(lane, L - 1) + 0.5)) / L; roads.at(r, s, r.w / 2 - r.pkL - out.lat, out); return out; }
@@ -123,7 +128,7 @@ export function buildTraffic({ scene, roads, ground, city, W }) {
       const d = Math.hypot(P.x - bike.x, P.z - bike.z); if (d < 48 || d > 240) continue; if ((e.to.jn && e.r.len - s < e.to.rad + 12) || (e.from.jn && s < e.from.rad + 8)) continue; if (e.cars.some((c) => Math.abs(c.s - s) < 12) || cars.some((c) => Math.abs(c.x - P.x) < 9 && Math.abs(c.z - P.z) < 9)) continue; if (e.r.k >= 3 && kind === 'bus') continue;
       const def = KIND[kind]; const c = { kind, e, s, lane, v: def.speed * 0.6, vmax: def.speed * (0.82 + hash(seed++) * 0.36) * (e.r.k >= 3 ? 0.72 : 1), x: P.x, z: P.z, y: P.y || 0, pitch: P.sl ? Math.atan(P.sl) : 0, lat: P.lat, latE: P.lat, a: Math.atan2(P.dx, P.dz), col: new THREE.Color(def.colors[Math.floor(hash(seed++) * def.colors.length)]), who: Math.floor(hash(seed++) * 1e6), honk: 2 + hash(seed++) * 8, halfL: pools[kind].halfL, halfW: pools[kind].halfW, wob: hash(seed++) * 6 }; cars.push(c); e.cars.push(c); return; } }
   const laneOn = (c, next) => next.r.ow ? Math.min(Math.floor(Math.abs(c.lane)), next.lanes - 1) : (c.kind !== 'scooter' && c.kind !== 'motorbike' ? 0 : c.lane); // the lane a vehicle takes when it turns into a stretch
-  function drop(c) { if (c.cl) for (let k = c.cl.length - 1; k >= 0; k--) letGo(c, k); const i = c.e.cars.indexOf(c); if (i >= 0) c.e.cars.splice(i, 1); const j = cars.indexOf(c); if (j >= 0) cars.splice(j, 1); }
+  function drop(c) { if (c.fall) topple.clear(c); if (c.cl) for (let k = c.cl.length - 1; k >= 0; k--) letGo(c, k); const i = c.e.cars.indexOf(c); if (i >= 0) c.e.cars.splice(i, 1); const j = cars.indexOf(c); if (j >= 0) cars.splice(j, 1); }
 
   const M = new THREE.Matrix4(), Qt = new THREE.Quaternion(), Ql = new THREE.Quaternion(), Ps = new THREE.Vector3(), One = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0), fw = new THREE.Vector3(0, 0, 1), rt = new THREE.Vector3(1, 0, 0), colr = new THREE.Color(); let parkT = 0, nearParked = [];
   let eyeX = 0, eyeZ = 0, orgX = 0, orgZ = 0; // org: where the vehicles are counted from this frame, a spot near the eye (see Geo.build in core.js for why)
@@ -144,11 +149,15 @@ export function buildTraffic({ scene, roads, ground, city, W }) {
       const ah = ox * fx + oz * fz, along = Math.sin(o.a) * fx + Math.cos(o.a) * fz, closing = Math.max(0, c.v - o.v * along); if (ah > -(c.halfL + o.halfL + 2 + Math.max(0, o.v * along - c.v) * 2) && ah < c.halfL + o.halfL + 6 + closing * 3.2) return 0; }
     for (const q of nearParked) { const ox = q.x - c.x, oz = q.z - c.z; if (ox > 20 || ox < -20 || oz > 20 || oz < -20) continue; const ah = ox * fx + oz * fz; if (ah < -c.halfL - q.hl || ah > c.halfL + q.hl + 14) continue; const sd = ox * qx + oz * qz; if (sd > 0.3 && sd - want < c.halfW + reach(q.a, q.hl, q.hw, qx, qz) + 0.25) return 0; }
     return want; }
+  // where a vehicle that has slid off its line belongs on its stretch now, and how far to the side of it it is
+  const relocate = (c, move) => { let best = 1e9, bs = c.s; for (let s = Math.max(0, c.s - 14); s <= Math.min(c.e.r.len, c.s + 22); s += 0.5) { posOn(c.e, s, c.lane, P); const d = (P.x - c.x) ** 2 + (P.z - c.z) ** 2; if (d < best) { best = d; bs = s; } } if (move) c.s = bs; posOn(c.e, bs, c.lane, P); c.latE = P.lat + (c.e.r.ow ? 1 : -1) * ((c.x - P.x) * -P.dz + (c.z - P.z) * P.dx); return Math.sqrt(best); };
   function update(dt, bike, cam) {
     now += dt;
     spawnT -= dt; if (spawnT <= 0 && cars.length < MAXN) { spawn(bike, cam); spawnT = cars.length < MAXN * 0.6 ? 0.03 : 0.25; }
     active.length = 0; const bfx = Math.sin(bike.h), bfz = -Math.cos(bike.h); const pp = peopleRef || (W && W.people) || null, walkers = pp && pp.spots ? pp.spots : null;
     for (let ci = cars.length - 1; ci >= 0; ci--) { const c = cars[ci]; const e = c.e, r = e.r;
+      if (c.fall) { const f = c.fall; posOn(e, c.s, c.lane, P); const up = topple.tick(c, dt, bike, Math.atan2(P.dx, P.dz)); c.x = f.x; c.z = f.z; c.a = f.a; c.v = 0; c.turn = 0; if (f.still && !f.set) { f.set = true; relocate(c, true); } else if (!f.still) f.set = false;
+        if (Math.hypot(bike.x - c.x, bike.z - c.z) > 255) { drop(c); continue; } if (up) { topple.clear(c); c.back = relocate(c, true) > 0.6; c.dodge = c.dodgeT = c.dv = 0; c.next = undefined; c.go = false; } active.push(c); continue; }
       let target = c.vmax; const left = r.len - c.s; if (left < 14) target = Math.min(target, c.vmax * 0.55 + left * 0.12);
       // near the end it settles where it goes next, and treats what is at the start of that stretch as traffic ahead
       if (left < 30 && c.next === undefined) { c.next = pickNext(c, e); c.go = false; if (c.next) { posOn(c.next, c.nextS0, laneOn(c, c.next), P); c.nextLat = P.lat; } }
@@ -180,7 +189,7 @@ export function buildTraffic({ scene, roads, ground, city, W }) {
       // give way: to a vehicle crossing or joining ahead (the one that arrived first goes), and to anyone on foot in the way.
       // After a long wait it edges forward regardless, so a junction never locks for good.
       let held = false; if (!(c.pushT > 0)) {
-        for (const o of cars) { if (o === c || o.e === c.e) continue; const ox = o.x - c.x, oz = o.z - c.z; if (ox * ox + oz * oz > 500) continue; if (Math.abs((o.y || 0) - (c.y || 0)) > 2.5) continue; const ofx = Math.sin(o.a), ofz = Math.cos(o.a); if (fx * ofx + fz * ofz < -0.5) continue; // coming the other way: it passes
+        for (const o of cars) { if (o === c || o.e === c.e) continue; const ox = o.x - c.x, oz = o.z - c.z; if (ox * ox + oz * oz > 500) continue; if (Math.abs((o.y || 0) - (c.y || 0)) > 2.5) continue; const ofx = Math.sin(o.a), ofz = Math.cos(o.a); if (!o.fall && fx * ofx + fz * ofz < -0.5) continue; // coming the other way: it passes
           if (o.e.to.jn && o.e.to !== e.to && holds(c, o.e.to) && !holds(o, o.e.to)) continue; if (nd.jn && o.e.to === nd && holds(c, nd) && !holds(o, nd)) continue; // it will wait at its line
           // is it in my way now, or about to be? and am I in its way?
           const mineNow = inPath(c, fx, fz, ox, oz, o), mineSoon = Math.min(inPath(c, fx, fz, ox + ofx * o.v * 0.7, oz + ofz * o.v * 0.7, o), inPath(c, fx, fz, ox + ofx * o.v * 1.5, oz + ofz * o.v * 1.5, o)); if (mineNow === FREE && mineSoon === FREE) continue;
@@ -192,15 +201,17 @@ export function buildTraffic({ scene, roads, ground, city, W }) {
         if (walkers && !(c.y > 2) && rx * rx + rz * rz < 14400) { const S = walkers.d, n = walkers.n; for (let i = 0; i < n; i++) { const px = S[i * 2] - c.x, pz = S[i * 2 + 1] - c.z; if (px > 14 || px < -14 || pz > 14 || pz < -14) continue; const ah = px * fx + pz * fz; if (ah < c.halfL * 0.5 || ah > c.halfL + 1.8 + c.v * 1.1 || Math.abs(px * fz - pz * fx) > c.halfW + 0.42) continue;
           held = true; target = Math.min(target, Math.max(0, (ah - c.halfL - 1.1) * 1.5)); c.honk -= dt * 1.5; if (c.honk <= 0) { events.push({ t: 'honk', kind: c.kind, x: c.x, z: c.z }); c.honk = 3 + hash(seed++) * 5; } } } }
       else c.pushT -= dt;
+      // a parked two-wheeler that has been knocked into the road: wait behind it
+      for (const o of topple.down) { const ox = o.fall.x - c.x, oz = o.fall.z - c.z, ah = ox * fx + oz * fz; if (ah > c.halfL * 0.5 && ah < c.halfL + 3 + c.v * 1.3 && Math.abs(ox * fz - oz * fx) < c.halfW + 0.7) target = Math.min(target, Math.max(0, (ah - c.halfL - 1.6) * 1.4)); }
       if (held && c.v < 0.4) { c.stuck = (c.stuck || 0) + dt; if (c.stuck > 7) { c.stuck = 0; c.pushT = 2; } } else if (!held) c.stuck = 0; if (c.pushT > 0) target = Math.min(target, 1.3);
-      if (c.dodgeT) target = Math.min(target, 5.5); 
+      if (c.dodgeT) target = Math.min(target, 5.5); if (c.back) target = Math.min(target, 2.6); // back on after a fall: gently, until it is on its line again
       c.v = target > c.v ? Math.min(target, c.v + 2.2 * dt) : Math.max(target, c.v - 7 * dt); c.s += c.v * dt;
       // sideways only as fast as its wheels can take it there: nothing at a standstill, a lane change at speed
       { const lim = Math.min(1.7, c.v * (c.v < 3 ? 0.5 : 0.34)), wantR = clamp(((c.dodgeT || 0) - (c.dodge || 0)) * 1.5, -lim, lim); c.dv = clamp(damp(c.dv || 0, wantR, 5, dt), -lim, lim); c.dodge = (c.dodge || 0) + c.dv * dt; if (!c.dodgeT && Math.abs(c.dodge) < 0.01) { c.dodge = 0; c.dv = 0; } }
       if (c.s >= r.len) { let next = c.next; if (next === undefined) next = pickNext(c, e); c.next = undefined; c.go = false; if (!next) { drop(c); continue; } const i = e.cars.indexOf(c); if (i >= 0) e.cars.splice(i, 1); c.s += (c.nextS0 || 0) - r.len; c.nextS0 = 0; c.e = next; c.lane = laneOn(c, next); next.cars.push(c); }
       posOn(c.e, c.s, c.lane, P); c.y = P.y; c.pitch = P.sl ? Math.atan(P.sl) : 0; /* on a flyover: up on the deck, nose along the slope */ c.lat = P.lat; c.latE = P.lat + (c.e.r.ow ? 1 : -1) * (c.dodge || 0); if (c.dodge > 0.01) { P.x -= P.dz * c.dodge; P.z += P.dx * c.dodge; } /* The vehicle itself is steered at a point a little further along its line and moves only the way it faces, so a change of lane or of street is driven as a turn and never slid. */
       { const ex = P.x - c.x, ez = P.z - c.z, el = Math.hypot(ex, ez);
-        if (el > 7) { c.x = damp(c.x, P.x, 6, dt); c.z = damp(c.z, P.z, 6, dt); c.a = Math.atan2(P.dx, P.dz); c.turn = 0; } // lost its line altogether (a turn back at a dead end): put it back
+        if (el < 1.2) c.back = false; if (el > (c.back ? 30 : 7)) { c.x = damp(c.x, P.x, 6, dt); c.z = damp(c.z, P.z, 6, dt); c.a = Math.atan2(P.dx, P.dz); c.turn = 0; } // lost its line altogether (a turn back at a dead end): put it back
         else { const L = 2.2 + c.v * 0.35; let da = Math.atan2(ex + P.dx * L, ez + P.dz * L) - c.a; while (da > Math.PI) da -= 6.2832; while (da < -Math.PI) da += 6.2832;
           const sp = Math.max(0, Math.min(c.v * 1.6 + 1.2, c.v + (ex * Math.sin(c.a) + ez * Math.cos(c.a)) * 2.5)), most = (sp / Math.min(6, Math.max(1.6, c.halfL * 1.6))) * dt; // its ground speed (its own, plus catching up with its place), and the tightest it can turn at that speed
           const a1 = c.a + clamp(da * (1 - Math.exp(-7 * dt)), -most, most), hx = Math.sin(a1), hz = Math.cos(a1), nx = c.x + hx * sp * dt, nz = c.z + hz * sp * dt, nose = c.halfL * 0.85;
@@ -212,15 +223,18 @@ export function buildTraffic({ scene, roads, ground, city, W }) {
     parkT -= dt; if (parkT <= 0) { parkT = 0.5; nearParked = parked.near(bike.x, bike.z, 170, tmpP).slice().sort((a, b) => (a.x - bike.x) ** 2 + (a.z - bike.z) ** 2 - (b.x - bike.x) ** 2 - (b.z - bike.z) ** 2).slice(0, 260); }
     for (const k in pools) { const p = pools[k]; for (const set of p.lv) set.n = 0; p.shNear.n = 0; p.shFar.n = 0; } const rd = riderList(); nRiders = 0; if (rd) rd.begin();
     const eye = cam && cam.position ? cam.position : bike; eyeX = eye.x; eyeZ = eye.z; orgX = Math.round(eyeX / 64) * 64; orgZ = Math.round(eyeZ / 64) * 64; group.position.set(orgX, 0, orgZ);
-    for (const c of active) { const two = c.kind === 'scooter' || c.kind === 'motorbike'; put(c.kind, c.x, c.y || 0, c.z, c.a, two ? clamp(-c.turn * 0.8, -0.35, 0.35) : 0, c.col, rd, c); }
-    for (const p of nearParked) { colr.set(p.c); put(p.kind, p.x, 0, p.z, p.a, p.lean, colr, null, p); } // parked: nobody on them
+    for (const c of active) { if (c.fall) { const f = c.fall; put(c.kind, f.x, f.y - topple.under(c.kind, f.L), f.z, f.a, f.L, c.col, null, c); continue; } const two = c.kind === 'scooter' || c.kind === 'motorbike'; put(c.kind, c.x, c.y || 0, c.z, c.a, two ? clamp(-c.turn * 0.8, -0.35, 0.35) : 0, c.col, rd, c); }
+    for (const p of topple.down.slice()) topple.tick(p, dt, bike);
+    for (const p of nearParked) { colr.set(p.c); if (p.fall) { const f = p.fall; put(p.kind, f.x, f.y - topple.under(p.kind, f.L), f.z, f.a, f.L, colr, null, p); } else put(p.kind, p.x, 0, p.z, p.a, p.lean, colr, null, p); } // parked: nobody on them
     for (const k in pools) { const p = pools[k]; for (const set of p.lv) { for (const im of set.meshes) { im.count = set.n; im.visible = set.n > 0; if (set.n) im.instanceMatrix.needsUpdate = true; } if (set.n) set.paint.instanceColor.needsUpdate = true; }
       for (const sh of [p.shNear, p.shFar]) { sh.im.userData.n = sh.n; sh.im.visible = sh.n > 0; if (sh.n) sh.im.instanceMatrix.needsUpdate = true; } }
   }
   // does a circle at x,z touch a vehicle?
   let hitCar = null; // the moving vehicle the last hits() found, if it was one
-  function hits(x, z, rad, y = 0) { hitCar = null; for (const c of active) { if (Math.abs((c.y || 0) - y) > 2.2) continue; /* one is on a flyover, the other under it */ const fx = Math.sin(c.a), fz = Math.cos(c.a); const rx = x - c.x, rz = z - c.z; const al = rx * fx + rz * fz, sd = rx * fz - rz * fx; if (Math.abs(al) < c.halfL + rad && Math.abs(sd) < c.halfW + rad) { hitCar = c; return true; } }
-    if (y > 2.2) return false; for (const p of nearParked) { if (Math.abs(p.x - x) > 6 || Math.abs(p.z - z) > 6) continue; const fx = Math.sin(p.a), fz = Math.cos(p.a); const rx = x - p.x, rz = z - p.z; const al = rx * fx + rz * fz, sd = rx * fz - rz * fx; if (Math.abs(al) < p.hl + rad && Math.abs(sd) < p.hw + rad) return true; } return false; }
+  function hits(x, z, rad, y = 0) { hitCar = null; for (const c of active) { if (Math.abs((c.y || 0) - y) > 2.2) continue; /* one is on a flyover, the other under it */ if (c.fall) { if (topple.touch(c, x, z, rad)) { hitCar = c; return true; } continue; } const fx = Math.sin(c.a), fz = Math.cos(c.a); const rx = x - c.x, rz = z - c.z; const al = rx * fx + rz * fz, sd = rx * fz - rz * fx; if (Math.abs(al) < c.halfL + rad && Math.abs(sd) < c.halfW + rad) { hitCar = c; return true; } }
+    if (y > 2.2) return false; for (const p of topple.down) if (topple.touch(p, x, z, rad)) { hitCar = p; return true; } for (const p of nearParked) { if (p.fall || Math.abs(p.x - x) > 6 || Math.abs(p.z - z) > 6) continue; const fx = Math.sin(p.a), fz = Math.cos(p.a); const rx = x - p.x, rz = z - p.z; const al = rx * fx + rz * fz, sd = rx * fz - rz * fx; if (Math.abs(al) < p.hl + rad && Math.abs(sd) < p.hw + rad) { if (lies[p.kind]) { hitCar = p; p.v = 0; } return true; } } return false; }
+  // a two-wheeler that is run into goes over: o is what hits() found, (dx, dz) the speed the blow gives it
+  const knock = (o, dx, dz, from) => { if (!o || !lies[o.kind]) return false; topple.knock(o, dx, dz, from, o.row === undefined); return true; };
   // what was drawn last frame, for tuning: vehicles per level and the triangles they cost
   function stats() { const out = { near: 0, mid: 0, far: 0, shadowNear: 0, shadowFar: 0, riders: 0, tris: 0, shadowTris: 0, meshesDrawn: 0, castersDrawn: 0 }; const tri = (im) => (im.geometry.index ? im.geometry.index.count : im.geometry.attributes.position.count) / 3;
     for (const k in pools) { const p = pools[k]; ['near', 'mid', 'far'].forEach((nm, i) => { const set = p.lv[i]; out[nm] += set.n; if (set.n) for (const im of set.meshes) { out.tris += tri(im) * set.n; out.meshesDrawn++; } }); out.shadowNear += p.shNear.n; out.shadowFar += p.shFar.n; for (const sh of [p.shNear, p.shFar]) if (sh.n) { out.shadowTris += tri(sh.im) * sh.n; out.castersDrawn++; } }
@@ -228,5 +242,5 @@ export function buildTraffic({ scene, roads, ground, city, W }) {
     const rd = riderList(); out.riders = nRiders; out.riderTris = rd ? rd.tris : 0; out.riderShadowTris = rd ? rd.shadowTris : 0; return out; }
   // everything at once (the old way, and the test pages): a city whose roads are all there from the start
   if (roads.list.length) { const t = addRoads(roads.list); run(parkSteps(roads.list)); run(settleSteps(roads.list, null, t)); }
-  return { update, hits, events, cars, active, get parkedCount() { return nParked; }, parkStats, parked, get badLanes() { return badLanes; }, laneOk, get edges() { return edges; }, nodes, addRoads, removeRoads, parkSteps, unpark, settleSteps, get hitCar() { return hitCar; }, get tees() { return nTee; }, group, stats, get nearParked() { return nearParked; }, setPeople(p) { peopleRef = p; } };
+  return { update, hits, knock, topple, events, cars, active, get parkedCount() { return nParked; }, parkStats, parked, get badLanes() { return badLanes; }, laneOk, get edges() { return edges; }, nodes, addRoads, removeRoads, parkSteps, unpark, settleSteps, get hitCar() { return hitCar; }, get tees() { return nTee; }, group, stats, get nearParked() { return nearParked; }, setPeople(p) { peopleRef = p; } };
 }

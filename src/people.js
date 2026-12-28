@@ -218,8 +218,8 @@ export async function loadCrowd({ scene, uniforms }) {
     // ox, oz: where the people are counted from this frame, a spot near the rider (see Geo.build in core.js for why)
     begin(ox = 0, oz = 0) { crowd.ox = ox; crowd.oz = oz; group.position.set(ox, 0, oz); crowd.count = 0; for (const av of avatars) { for (const l of av.lods) l.n = 0; av.shadow.n = 0; } },
     // dist: metres from the eye, which picks the level of detail. phase is in seconds of the clip.
-    add(av, clip, x, y, z, angle, scale, wide, phase, rate, dist, tint = 0) {
-      Q.setFromAxisAngle(UP, angle); P.set(x - crowd.ox, y, z - crowd.oz); S.set(scale * wide, scale, scale); M.compose(P, Q, S); return put(av, clip, phase, rate, dist, tint, 0, 0, dist < SHADOW_R) >= 0;
+    add(av, clip, x, y, z, angle, scale, wide, phase, rate, dist, tint = 0, helm = 0) {
+      Q.setFromAxisAngle(UP, angle); P.set(x - crowd.ox, y, z - crowd.oz); S.set(scale * wide, scale, scale); M.compose(P, Q, S); return put(av, clip, phase, rate, dist, tint, helm, 0, dist < SHADOW_R) >= 0;
     },
     // Someone sitting on or in a vehicle. (x, y, z) is the seat point in the world (the top of the cushion under them), lean the
     // vehicle's roll about its direction of travel. The clip is one of the model's seated ones; the model's own seated size is applied.
@@ -296,7 +296,7 @@ const BODY = 0.27;         // how wide a person is to the bicycle
 // `await buildPeople(...)` resolves, with the same functions, when the models are in. It never rejects.
 export function buildPeople(opts) {
   let live = NOBODY; const riders = makeRiders(); const stops = new Set(); /* the bus stops of the tiles that are there now */
-  const api = { riders, addStops(bs, salt) { const h = { bs, salt, mine: live.addStops ? live.addStops(bs, salt) : null }; stops.add(h); return h; }, removeStops(h) { if (stops.delete(h) && h.mine && live.removeStops) live.removeStops(h.mine); }, update(dt, bike) { live.update(dt, bike); }, hits(x, z, r) { return live.hits(x, z, r); }, strike(x, z, r, vx, vz, heavy) { return live.strike(x, z, r, vx, vz, heavy); }, get thuds() { return live.thuds; }, get total() { return live.total; }, get visible() { return live.visible; }, get crowd() { return live.crowd; }, get spots() { return live.spots; }, get steered() { return live.steered; }, get lines() { return live.lines; } };
+  const api = { riders, addStops(bs, salt) { const h = { bs, salt, mine: live.addStops ? live.addStops(bs, salt) : null }; stops.add(h); return h; }, removeStops(h) { if (stops.delete(h) && h.mine && live.removeStops) live.removeStops(h.mine); }, update(dt, bike) { live.update(dt, bike); }, hits(x, z, r) { return live.hits(x, z, r); }, strike(x, z, r, vx, vz, heavy) { return live.strike(x, z, r, vx, vz, heavy); }, spill(s) { return live.spill ? live.spill(s) : null; }, get spilled() { return live.spilled; }, get thuds() { return live.thuds; }, get total() { return live.total; }, get visible() { return live.visible; }, get crowd() { return live.crowd; }, get spots() { return live.spots; }, get steered() { return live.steered; }, get lines() { return live.lines; } };
   const ready = start(opts, riders).then((l) => { live = l; if (l.addStops) for (const h of stops) h.mine = l.addStops(h.bs, h.salt); return api; }, (e) => { console.warn('people: not loaded (' + e.message + ')'); return api; });
   const handle = Object.create(api); handle.ready = ready; handle.then = (ok, no) => ready.then(ok, no); return handle;
 }
@@ -332,7 +332,7 @@ async function start({ scene, roads, city, uniforms, W }, riders) {
   addStops((city && city.things && city.things.busstop) || []);
 
   const P = { x: 0, z: 0, dx: 0, dz: 0, i: 0 }, tmp = [], seen = new Set(); const R = 115; let spots = new Float32Array(512), nSpots = 0; const spotW = [];
-  const place = (w, clip, x, y, z, a, d2, phase, rate) => { if (!crowd.add(w.av, clip, x, y, z, a, w.scale, w.wide, phase, rate, Math.sqrt(d2), w.tint)) return; if (nSpots * 2 + 2 > spots.length) { const s = new Float32Array(spots.length * 2); s.set(spots); spots = s; } spots[nSpots * 2] = x; spots[nSpots * 2 + 1] = z; spotW[nSpots] = w; nSpots++; };
+  const place = (w, clip, x, y, z, a, d2, phase, rate) => { if (!crowd.add(w.av, clip, x, y, z, a, w.scale, w.wide, phase, rate, Math.sqrt(d2), w.tint, w.helm)) return; if (nSpots * 2 + 2 > spots.length) { const s = new Float32Array(spots.length * 2); s.set(spots); spots = s; } spots[nSpots * 2] = x; spots[nSpots * 2 + 1] = z; spotW[nSpots] = w; nSpots++; };
   // ---------- being run into ----------
   // strike() (below) is told by whoever runs into somebody. The person is carried along by the blow and slows on the ground, turning
   // to face it or away from it, whichever is nearer, while the stumble or the fall plays (src/reactions.js). Back on their feet they look round
@@ -341,9 +341,9 @@ async function start({ scene, roads, city, uniforms, W }, riders) {
   const TURN = (w, to, rate, dt) => { const e = wrapPi(to - w.h), s = rate * dt; w.h = wrapPi(w.h + clamp(e, -s, s)); return Math.abs(e); };
   // returns false when it is over and the person is their own again
   function react(w, road, d2, dt) {
-    const q = w.hit; q.t += dt; w.seen = frame; w.v = 0; w.om = 0; const gy = W && W.ground && W.ground.onRoad(w.x, w.z) ? road : KERB; w.yy = w.yy === undefined ? gy : damp(w.yy, gy, 12, dt);
+    const q = w.hit; q.t += dt * (q.rate || 1); w.seen = frame; w.v = 0; w.om = 0; const gy = w.deck !== undefined && w.deck !== null ? w.deck : W && W.ground && W.ground.onRoad(w.x, w.z) ? road : KERB; w.yy = w.yy === undefined ? gy : damp(w.yy, gy, 12, dt);
     if (q.clip && q.t < q.clip.len) { const sp = Math.hypot(q.vx, q.vz); let up = 0;
-      if (q.vy) { up = q.vy * q.t - 4.9 * q.t * q.t; if (up <= 0) { up = 0; q.vy = 0; } }
+      if (q.vy || q.h0) { up = (q.h0 || 0) + q.vy * q.t - 4.9 * q.t * q.t; if (up <= 0) { up = 0; q.vy = q.h0 = 0; } }
       if (sp > 0.01) { const nx = w.x + q.vx * dt, nz = w.z + q.vz * dt; if (solid && solid.hit(nx, nz, 0.25)) q.vx = q.vz = 0; else { w.x = nx; w.z = nz; const k = Math.max(0, sp - (q.down ? 6 : 4.2) * dt * (up ? 0.15 : 1)) / sp; q.vx *= k; q.vz *= k; } }
       if (q.t < 0.6) TURN(w, q.face, 9, dt); if (q.land && q.t > q.land) { q.land = 0; thuds.push({ x: w.x, z: w.z, v: q.speed }); }
       place(w, w.av.clips[q.clip.id], w.x, w.yy + up, w.z, w.h, d2, Math.min(q.t, q.clip.len - 0.002), 0); return true; }
@@ -363,6 +363,20 @@ async function start({ scene, roads, city, uniforms, W }, riders) {
     if (n) for (let i = 0; i < nSpots; i++) { const w = spotW[i], d = Math.hypot(spots[i * 2] - x, spots[i * 2 + 1] - z); if (!w.hit && d < 11 && w.v < 2) w.hit = { t: -0.15 - hash(w.id + 5) * 0.45, clip: null, look: 2.2 + hash(w.id * 7 + frame) * 2.4 }; }
     return n;
   }
+  // Whoever comes off a scooter or a motorbike (src/topple.js): the same person, in the same clothes and helmet, who was drawn on its seat.
+  // s: { x, y, z (the seat), a (heading), pose, seed, helmet, vx, vz, speed, deck }. The person falls and gets up like anybody else who is hit, then goes to
+  // `goal` { x, z, h } when it is set (`there` once arrived), bends down to lift while `lift` runs (seconds), and is taken away when `gone` is set.
+  const spilled = [];
+  function spill(s) { const pose = POSES.indexOf(s.pose), av = sitter(pose, s.seed), clip = av.clips.spill; if (!clip) return null; const dir = Math.atan2(s.vx, s.vz), front = Math.abs(wrapPi(dir - s.a)) > 2.2, back = s.pose !== 'scooter' && s.pose !== 'moto';
+    const w = { id: 700000 + s.seed, av, x: s.x, z: s.z, h: s.a, yy: s.y, deck: s.deck, scale: av.meta.seat ? av.meta.seat.scale : 0.92, wide: 1, tint: Math.floor(hash(s.seed * 17 + 3) * TINTS.length), helm: helmetOf(s.helmet, s.seed), walk: slowWalk(av), idle: av.clips.idle || av.idles[0], cyc: 0, goal: null, there: false, lift: -1, gone: false,
+      hit: { t: 0, rate: back ? 0.84 : 1, clip: front ? av.clips.fall_b : clip, down: true, speed: Math.max(3, s.speed), vx: s.vx, vz: s.vz, vy: clamp(0.9 + s.speed * 0.1, 1, 2.4), h0: 0.36, face: front ? wrapPi(dir + Math.PI) : dir, land: LANDS.spill, look: 0.7 + hash(s.seed) * 0.8 } }; spilled.push(w);
+    for (let i = 0; i < nSpots; i++) { const o = spotW[i], d = Math.hypot(spots[i * 2] - s.x, spots[i * 2 + 1] - s.z); if (!o.hit && d < 14 && o.v < 2) o.hit = { t: -0.15 - hash(o.id + 5) * 0.45, clip: null, look: 2.2 + hash(o.id * 7 + frame) * 2.4 }; } return w; }
+  function updateSpilled(dt) { for (let i = spilled.length - 1; i >= 0; i--) { const w = spilled[i]; if (w.gone) { spilled.splice(i, 1); continue; } const ex = w.x - bikeX, ez = w.z - bikeZ, d2 = ex * ex + ez * ez; if (d2 > R * R) continue;
+      if (w.hit && react(w, 0, d2, dt)) { w.there = false; continue; } const g = w.goal; let clip = w.idle, ph = frame / 60;
+      if (g && w.lift >= 0) { const L = w.av.clips.lift; w.x = damp(w.x, g.x, 8, dt); w.z = damp(w.z, g.z, 8, dt); TURN(w, g.h, 4, dt); clip = L; ph = Math.min(w.lift, L.len - 0.01); }
+      else if (g) { const gx = g.x - w.x, gz = g.z - w.z, gd = Math.hypot(gx, gz); if (gd > (w.there ? 0.4 : 0.09)) { w.there = false; let to = Math.atan2(gx, gz); if (d2 < 2.6 && gx * -ex + gz * -ez > 0) to += (ex * gz - ez * gx > 0 ? -1 : 1) * 1.2; /* round the rider's own machine */ const e = TURN(w, to, 5, dt), k = w.walk.speed * w.scale, sp = Math.min(k * 1.25, gd * 3) * (e > 1 ? 0.15 : 1); w.x += Math.sin(w.h) * Math.min(gd, sp * dt); w.z += Math.cos(w.h) * Math.min(gd, sp * dt); w.cyc = ((w.cyc || 0) + (Math.max(sp, 0.35) * dt) / k) % (w.walk.frames / w.walk.fps); clip = w.walk; ph = w.cyc; }
+        else if (TURN(w, g.h, 4, dt) < 0.1) w.there = true; }
+      const gy = w.deck !== null && w.deck !== undefined ? w.deck : W && W.ground && W.ground.onRoad(w.x, w.z) ? 0 : KERB; w.yy = damp(w.yy, gy, 12, dt); w.v = 0; place(w, clip, w.x, w.yy, w.z, w.h, d2, ph, 0); } }
   // ---------- the line a walker keeps to ----------
   // Out along the street on its own line and back on one TURN_GAP beside it, as one closed loop of points with the distance
   // round it. The points follow along(), so the line rounds each bend of the street; where the street bends towards the
@@ -489,15 +503,15 @@ async function start({ scene, roads, city, uniforms, W }, riders) {
     for (const w of waiting) stand(w, w.hdx, w.hdz, 0, 0, dt, bike, sensing);
     // the lines of walkers whose streets have been out of range for half a minute are dropped
     if (frame % 600 === 0 && pathed.length > 400) { let n = 0; for (const w of pathed) { if (w.used > frame - 900) pathed[n++] = w; else w.path = null; } pathed.length = n; }
-    seatRiders();
+    updateSpilled(dt); seatRiders();
     crowd.end(); spotsRef.d = spots; spotsRef.n = nSpots; steered.n = nSteered; steered.held = nHeld;
   }
   // whoever the traffic listed this frame, through the same meshes
-  const sitter = seatPicker(avs);
+  const sitter = seatPicker(avs), helmetOf = (n, seed) => { if (n !== 1) return n; const h = hash(seed * 3 + 9); return h < 0.5 ? 1 : 2 + Math.floor((h - 0.5) * 2 * (HELMETS - 1)); };
   function seatRiders() {
     const b = riders.data, n = riders.enabled ? riders.length : 0; let drawn = 0, tris = 0, sh = 0; riders.count = n;
     for (let i = 0; i < n; i++) { const o = i * STRIDE, pose = b[o + 5], seed = b[o + 6], dist = b[o + 7], flags = b[o + 9], suit = (flags & RIDER_SUIT) !== 0 && crowd.suited; const av = suit || (b[o + 10] >= 0 ? avs[b[o + 10] % avs.length] : sitter(pose, seed)), clip = av.clips[POSES[pose]]; if (!clip) continue;
-      const tint = b[o + 11], scale = b[o + 12] || 1; let helm = b[o + 8]; if (suit) helm = 16 + (helm >= 2 ? helm : 1); else if (helm === 1) { const h = hash(seed * 3 + 9); helm = h < 0.5 ? 1 : 2 + Math.floor((h - 0.5) * 2 * (HELMETS - 1)); }
+      const tint = b[o + 11], scale = b[o + 12] || 1; let helm = b[o + 8]; if (suit) helm = 16 + (helm >= 2 ? helm : 1); else helm = helmetOf(helm, seed);
       const shadow = (flags & RIDER_SHADOW) !== 0 && dist < RIDER_SHADOW_R;
       const li = crowd.seat(av, clip, b[o], b[o + 1], b[o + 2], b[o + 3], b[o + 4], scale, hash(seed * 19 + 2) * 20, dist, pose === 2 ? -1 : tint < -1.5 ? Math.floor(hash(seed * 17 + 3) * TINTS.length) : tint, helm, flags & RIDER_INSIDE ? 1 : 0, shadow);
       if (li >= 0) { drawn++; tris += av.meta.tris[li]; if (shadow && crowd.shadows) sh += av.meta.tris[2]; } }
@@ -506,5 +520,5 @@ async function start({ scene, roads, city, uniforms, W }, riders) {
   // true when a circle of radius r at (x, z) touches someone who is on screen now
   // (nobody who has just been knocked aside: they are out of the way)
   const hits = (x, z, r) => { const rr = (r + BODY) * (r + BODY); for (let i = 0; i < nSpots; i++) { if (spotW[i].hit && spotW[i].hit.clip) continue; const dx = spots[i * 2] - x, dz = spots[i * 2 + 1] - z; if (dx * dx + dz * dz < rr) return true; } return false; };
-  return { update, get total() { return total + waiting.length; }, addStops, removeStops, hits, strike, thuds, crowd, spots: spotsRef, steered, lines: { moved, dropped }, get visible() { return nSpots; } };
+  return { update, get total() { return total + waiting.length; }, addStops, removeStops, hits, strike, spill, spilled, thuds, crowd, spots: spotsRef, steered, lines: { moved, dropped }, get visible() { return nSpots; } };
 }
