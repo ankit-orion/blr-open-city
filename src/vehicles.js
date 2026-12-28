@@ -2958,7 +2958,7 @@ export function buildVehicleGeometry(kind, lod = 0) {
 //   anchors        eye (driver's or rider's eye), seat, and gripL / gripR for the motorbike
 //   length, width, widthOverall, height
 // Cached per kind.
-const PLAYER_KINDS = { supercar: true, motorbike: true, cruiser: true };
+const PLAYER_KINDS = { supercar: true, motorbike: true, cruiser: true, hatch: true, sedan: true, suv: true, auto: true, bus: true, scooter: true, tempo: true }; // any vehicle of the street can be taken
 const playerCache = new Map();
 export function buildPlayerVehicle(kind) {
   let out = playerCache.get(kind);
