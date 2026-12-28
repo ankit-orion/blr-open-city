@@ -383,5 +383,19 @@
   "loop": false,
   "seconds": 0.52,
   "channels": 1
+ },
+ "wreck_1": {
+  "file": "wreck_1.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 2.0,
+  "channels": 1
+ },
+ "skid": {
+  "file": "skid.wav",
+  "gain": 1,
+  "loop": true,
+  "seconds": 0.335,
+  "channels": 1
  }
 }
