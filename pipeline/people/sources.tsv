@@ -121,3 +121,5 @@ Assets/Avatars/Professions/Business_Male_06/Textures/m025_body_normal.tga	tex/Bu
 Assets/Avatars/Professions/Business_Male_06/Textures/m025_body_specular.tga	tex/Business_Male_06__body_specular.tga	12582956
 Assets/Avatars/Professions/Business_Male_06/Textures/m025_head_normal.tga	tex/Business_Male_06__head_normal.tga	12582956
 Assets/Avatars/Professions/Business_Male_06/Textures/m025_head_specular.tga	tex/Business_Male_06__head_specular.tga	12582956
+Assets/Animations/all_animations_max_motextr_xy/m_run_neutral.max.fbx	anim/m_run_neutral.max.fbx	877760
+Assets/Animations/all_animations_max_motextr_xy/m_walk_fast_01.max.fbx	anim/m_walk_fast_01.max.fbx	957776

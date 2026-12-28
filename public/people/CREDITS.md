@@ -49,6 +49,8 @@ Walks, from `Assets/Animations/all_animations_max_motextr_xy/`:
 | f_walk_neutral_02 | women, walk_b | 1.322 m/s |
 | f_walk_neutral_03 | women, walk_c | 0.935 m/s |
 | f_walk_slow_01 | women, walk_d | 0.887 m/s |
+| m_run_neutral | everybody, run (`moves.json`) | 3.075 m/s |
+| m_walk_fast_01 | the player, brisk (`moves.json`) | 1.495 m/s |
 
 Standing clips, from `Assets/Animations/all_animations_max_motextr_static/`:
 
@@ -69,6 +71,7 @@ Standing clips, from `Assets/Animations/all_animations_max_motextr_static/`:
 - The blue channel of that file is a roughness value made for this game: it is worked out from Rocketbox's specular map (brighter there means smoother here) and from what the surface is. Skin is kept between 0.42 and 0.60, cloth between 0.30 and 0.97, painted hair between 0.25 and 0.66, hair cards are 0.5 and the phone 0.3. The specular maps themselves are not shipped.
 - Vertices of the head were marked as skin or not skin (hair, brows, eyes, lips, beard, cap, scarf) by comparing the head texture's colour with the colour of the front of the face, so that the game can light skin a little more softly than the rest.
 - Each clip was retargeted to each avatar's own skeleton and baked to per-frame bone matrices at 10 to 30 frames a second. The walking clips' forward travel was removed and measured (the table above); the game moves a walker at exactly that speed times the playback rate and the person's scale.
+- The run and the brisk walk are kept once for everybody in `moves.json` (made by `pipeline/people/moves.mjs`) and fitted to each person's own joints when the game loads (`src/moves.js`).
 - The texting clips were cut to a ten-second window in which the phone hand is raised (from 7 s in the men's clip, from 3 s in the women's), and the end of the window is blended back to its start so that it loops.
 - A small phone (a box with a drawn screen, not from Rocketbox) was added to the raised hand; it is shown only during the texting clip.
 - Clothing vertices were marked by comparing the body texture's colour with the skin colour of the fingers, so that the game can tint clothes slightly per person without touching skin, hair or faces.
