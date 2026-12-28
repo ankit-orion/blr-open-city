@@ -397,5 +397,103 @@
   "loop": true,
   "seconds": 0.335,
   "channels": 1
+ },
+ "step_1": {
+  "file": "step_1.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.34,
+  "channels": 1
+ },
+ "step_2": {
+  "file": "step_2.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.34,
+  "channels": 1
+ },
+ "step_3": {
+  "file": "step_3.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.34,
+  "channels": 1
+ },
+ "step_4": {
+  "file": "step_4.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.34,
+  "channels": 1
+ },
+ "step_5": {
+  "file": "step_5.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.34,
+  "channels": 1
+ },
+ "step_6": {
+  "file": "step_6.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.34,
+  "channels": 1
+ },
+ "run_1": {
+  "file": "run_1.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.24,
+  "channels": 1
+ },
+ "run_2": {
+  "file": "run_2.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.24,
+  "channels": 1
+ },
+ "run_3": {
+  "file": "run_3.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.24,
+  "channels": 1
+ },
+ "run_4": {
+  "file": "run_4.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.24,
+  "channels": 1
+ },
+ "run_5": {
+  "file": "run_5.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.24,
+  "channels": 1
+ },
+ "run_6": {
+  "file": "run_6.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.24,
+  "channels": 1
+ },
+ "run_7": {
+  "file": "run_7.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.24,
+  "channels": 1
+ },
+ "run_8": {
+  "file": "run_8.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.24,
+  "channels": 1
  }
 }
