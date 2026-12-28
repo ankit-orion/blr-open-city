@@ -56,7 +56,7 @@ export function* buildingSteps(city, roads, wallMat, roofMat) {
     cx /= n; cz /= n; area = Math.abs(area / 2);
     const c = bucket(cx, cz); const W = c.wall, R = c.roof; const h1 = hash(bi * 7 + 1), h2 = hash(bi * 13 + 5), h3 = hash(bi * 29 + 11), h4 = hash(bi * 61 + 3); const seed = 0.03 + 0.94 * hash(bi * 53 + 7);
     const k = b.k, levels = b.l; const m = b.m || (k === 8 && roads.metroNear && roads.metroNear(cx, cz) ? 6.4 : 0); const H = k === 8 && m > 6 ? Math.max(b.h, 19) : b.h;
-    if (m < 2.5 && k !== 6) grid.add({ ring, holes, bb: [bx0, bz0, bx1, bz1] }, bx0, bz0, bx1, bz1);
+    if (m < 2.5 && k !== 6) grid.add({ ring, holes, bb: [bx0, bz0, bx1, bz1], h: H }, bx0, bz0, bx1, bz1);
 
     // what kind of wall
     const nearMain = roads.nearest(cx, cz, 45, (r) => r.k <= 2 || r.k === 6);

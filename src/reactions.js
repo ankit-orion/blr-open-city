@@ -80,6 +80,18 @@ CLIPS.lift = [
   [1.85, { Spine: [5, 0, 0], Head: [4, 0, 0], LArm: [-44, 0, 6], RArm: [-44, 0, -6], LFore: [-22, 0, 0], RFore: [-22, 0, 0] }],
   [2.3, { Spine: [5, 0, 0], Head: [4, 0, 0], LArm: [-44, 0, 6], RArm: [-44, 0, -6], LFore: [-22, 0, 0], RFore: [-22, 0, 0] }],
 ];
+// running from gunfire: one stride with each leg, a loop (the second half is the first in a mirror)
+const MIRROR = (p) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k[0] === 'L' ? 'R' + k.slice(1) : k[0] === 'R' ? 'L' + k.slice(1) : k, [v[0], -v[1], -v[2]]]));
+const STRIDE = [
+  { body: [11, 0, 0], Spine: [5, 0, 0], Spine2: [3, 9, 0], Head: [-12, -6, 0], RThigh: [-40, 0, 0], RCalf: [24, 0, 0], RFoot: [-4, 0, 0], LThigh: [10, 0, 0], LCalf: [66, 0, 0], LFoot: [24, 0, 0], LArm: [-44, 0, 6], LFore: [-84, 0, 0], RArm: [44, 0, -10], RFore: [-78, 0, 0] },
+  { body: [12, 0, 1], Spine: [5, 0, 0], Spine2: [3, 2, 0], Head: [-12, -1, 0], RThigh: [-14, 0, 0], RCalf: [36, 0, 0], RFoot: [-8, 0, 0], LThigh: [-12, 0, 0], LCalf: [98, 0, 0], LFoot: [20, 0, 0], LArm: [-10, 0, 9], LFore: [-82, 0, 0], RArm: [8, 0, -9], RFore: [-82, 0, 0] },
+  { body: [11, 0, 0], Spine: [5, 0, 0], Spine2: [3, -7, 0], Head: [-12, 5, 0], RThigh: [22, 0, 0], RCalf: [16, 0, 0], RFoot: [26, 0, 0], LThigh: [-56, 0, 0], LCalf: [80, 0, 0], LFoot: [4, 0, 0], LArm: [28, 0, 10], LFore: [-80, 0, 0], RArm: [-28, 0, -6], RFore: [-86, 0, 0] },
+];
+CLIPS.run = [...STRIDE.map((p, i) => [i * 0.1, p]), ...STRIDE.map((p, i) => [0.3 + i * 0.1, MIRROR(p)]), [0.6, STRIDE[0]]];
+// down on the haunches with the arms over the head, shaking, and up again
+const DUCK = (s) => ({ body: [16, s * 2, 0], Spine: [30, 0, 0], Spine2: [18, s * 3, 0], Head: [26, 0, 0], LArm: [-128, 0, 22], RArm: [-130, 0, -22], LFore: [-118, 0, 0], RFore: [-116, 0, 0], LThigh: [-104, 0, 9], LCalf: [122, 0, 0], LFoot: [-10, 0, 0], RThigh: [-96, 0, -9], RCalf: [120, 0, 0], RFoot: [-8, 0, 0] });
+CLIPS.cower = [[0, {}], [0.4, DUCK(0)], [0.55, DUCK(1)], [0.7, DUCK(-1)], [0.85, DUCK(1)], [1, DUCK(0)], [1.7, {}]];
+export const RUN_STRIDE = 2.25; // metres covered by one loop of the run
 // seconds into the fall at which the body lands (the thud), and between which it lies still
 export const LANDS = { fall_f: 0.62, fall_b: 0.52, spill: 0.6 };
 
@@ -99,7 +111,7 @@ export function addReactions(meta, anim, pos, si, sw, op, skel) {
   // where each joint is in the standing pose
   const at = {}; const hip = [0, 1, 2].map((k) => (skel.j.LThigh[1 + k] + skel.j.RThigh[1 + k]) / 2); for (const k of NAMES) { const b = k === 'body' ? skel.root : skel.j[k][0], p = k === 'body' ? hip : skel.j[k].slice(1), o = b * 12; at[k] = [0, 1, 2].map((r) => base[o + r * 4] * p[0] + base[o + r * 4 + 1] * p[1] + base[o + r * 4 + 2] * p[2] + base[o + r * 4 + 3]); }
   const test = []; { const n = pos.length / 3, st = Math.max(1, Math.floor(n / 700)); for (let v = 0; v < n; v += st) if (op[v * 4 + 3] >= 0) test.push(v); } // skin and clothes, not the phone or the helmet
-  let floor = null, total = 0; for (const id in TRACKS) total += Math.round(TRACKS[id].len * FPS) + 1; const rows0 = meta.animSize[1], out = new Uint16Array((rows0 + total) * W); out.set(anim); let row = rows0;
+  let floor = null, total = 1; /* one row to spare, written afresh every frame while the rider holds a gun (people.js) */ for (const id in TRACKS) total += Math.round(TRACKS[id].len * FPS) + 1; const rows0 = meta.animSize[1], out = new Uint16Array((rows0 + total) * W); out.set(anim); let row = rows0;
   const G = Array.from({ length: nb }, () => new THREE.Matrix4()), L = new THREE.Matrix4(), B = new THREE.Matrix4(), E = new THREE.Euler(), R = new Float32Array(W), D = Math.PI / 180;
   for (const id in TRACKS) { const { tr, at: val, len } = TRACKS[id], frames = Math.round(len * FPS) + 1, clip = { id, kind: 'react', row, frames, fps: FPS, len };
     for (let f = 0; f < frames; f++, row++) { const t = f / FPS;
@@ -110,5 +122,5 @@ export function addReactions(meta, anim, pos, si, sw, op, skel) {
       if (floor === null) floor = low; for (let b = 0; b < nb; b++) R[b * 12 + 7] -= low - floor; // the very first frame is the standing pose, which is on the ground already: its lowest point is the ground
       const o = row * W; for (let i = 0; i < W; i++) out[o + i] = to(R[i]); }
     meta.clips.push(clip); }
-  meta.animSize[1] = rows0 + total; return out;
+  meta.liveRow = rows0 + total - 1; meta.animSize[1] = rows0 + total; return out;
 }

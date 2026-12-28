@@ -19,7 +19,7 @@ vec3 dentBump( vec3 pos, vec3 n, float h ) { vec3 sx = dFdx( pos ), sy = dFdy( p
 export function patchDents(mat, part, own = null) {
   const was = mat.onBeforeCompile, key = mat.customProgramCacheKey ? mat.customProgramCacheKey.call(mat) : '', n = own ? OWN : 2;
   const each = (body) => { let s = ''; for (let i = 0; i < n; i++) s += body.replaceAll('DENT', own ? `uDent[${i}]` : i ? 'vDentB' : 'vDentA'); return s; };
-  mat.onBeforeCompile = function (sh, r) { if (was) was.call(this, sh, r); if (own) sh.uniforms.uDent = own;
+  mat.onBeforeCompile = function (sh, r) { if (was) was.call(this, sh, r); if (own) { sh.uniforms.uDent = own; if (own.open) sh.uniforms.uDentOpen = own.open; }
     const vEach = (body) => { let s = ''; for (let i = 0; i < n; i++) s += body.replaceAll('DENT', own ? `uDent[${i}]` : i ? 'aDentB' : 'aDentA'); return s; };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDentP; varying vec3 vDentO;\n' + (own ? `uniform vec4 uDent[${OWN}];\n` : 'attribute vec4 aDentA; attribute vec4 aDentB; flat varying vec4 vDentA; flat varying vec4 vDentB;\n') + HEAD)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vDentP = position; vDentO = normal;' + (own ? '' : ' vDentA = aDentA; vDentB = aDentB;') + '\n  { float low = smoothstep( 0.12, 0.42, position.y ), c = 1.0 + 0.35 * dentC( position );\n' + vEach('  transformed += dentD( DENT ) * dentF( position, DENT ) * c * low;\n') + '  }');
@@ -31,14 +31,15 @@ export function patchDents(mat, part, own = null) {
     else if (part === 'glass') look = '  if ( dentM > 0.02 ) { vec2 q = vec2( vDentP.x + vDentP.z * 0.9, vDentP.y ) * 9.0; vec2 i = floor( q ); float d1 = 9.0, d2 = 9.0; for ( int y = -1; y <= 1; y++ ) for ( int x = -1; x <= 1; x++ ) { vec2 g = vec2( float( x ), float( y ) ); vec2 o = vec2( dentH( i + g ), dentH( i + g + 17.0 ) ); float d = length( g + o - fract( q ) ); if ( d < d1 ) { d2 = d1; d1 = d; } else if ( d < d2 ) d2 = d; } float line = 1.0 - smoothstep( 0.0, 0.07, d2 - d1 ); float a = line * smoothstep( 0.02, 0.4, dentM ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.85, 0.9, 0.92 ), a * 0.8 ); diffuseColor.a = max( diffuseColor.a, a * 0.75 ); }\n';
     else if (part === 'lights') look = '  float dentOff = smoothstep( 0.12, 0.45, dentM ); if ( dentOff > 0.0 ) { float s = dentN( ( vDentP.xy + vDentP.zz ) * 60.0 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.035 ) + 0.25 * step( 0.72, s ), dentOff ); }\n';
     else if (part === 'plate') look = '  diffuseColor.rgb *= 1.0 - 0.4 * dentM;\n';
-    let f = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDentP; varying vec3 vDentO;\n' + (own ? `uniform vec4 uDent[${OWN}];\n` : 'flat varying vec4 vDentA; flat varying vec4 vDentB;\n') + HEAD + NOISE)
+    if (own && part === 'glass') look = '  if ( uDentOpen > 0.5 && vDentP.x < -0.2 && vDentP.z < 0.52 && abs( vDentO.x ) > 0.45 ) discard;\n' + look;
+    let f = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDentP; varying vec3 vDentO;\n' + (own ? `uniform vec4 uDent[${OWN}]; uniform float uDentOpen;\n` : 'flat varying vec4 vDentA; flat varying vec4 vDentB;\n') + HEAD + NOISE)
       .replace('#include <color_fragment>', '#include <color_fragment>\n  ' + mark + look)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if ( dentM > 0.0 ) normal = dentBump( - vViewPosition, normal, dentZ );');
     if (part === 'paint' || part === 'trim' || part === 'chrome') f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix( roughnessFactor, 0.62, dentS ); ').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor *= 1.0 - 0.5 * dentS;');
     if (part === 'paint') f = f.replace('#include <clearcoat_normal_fragment_maps>', '#include <clearcoat_normal_fragment_maps>\n  #ifdef USE_CLEARCOAT\n  if ( dentM > 0.0 ) clearcoatNormal = normal;\n  #endif').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n  #ifdef USE_CLEARCOAT\n  material.clearcoat *= 1.0 - dentS;\n  #endif');
     if (part === 'lights') f = f.replace('#include <lights_fragment_begin>', '  totalEmissiveRadiance *= 1.0 - dentOff;\n#include <lights_fragment_begin>');
     sh.fragmentShader = f; };
-  mat.customProgramCacheKey = () => key + '|dents4' + part + (own ? 'own' : 'inst'); return mat;
+  mat.customProgramCacheKey = () => key + '|dents5' + part + (own ? 'own' : 'inst'); return mat;
 }
 
 // adds a blow at (x, z) of a vehicle hl by hw (half length, half width) to its list of dents [x, y, z, w, ...]: moved out to the bodywork,
