@@ -38,9 +38,9 @@ const ROAD_WEAR = (k) => /* glsl */`
 { float rdist = length(vViewPosition), fade = 1.0 - smoothstep(45.0, 120.0, rdist), wide = rdist * 0.0007;
   diffuseColor.rgb *= 0.84 + 0.34 * rw_f(wp * 0.033);
   vec2 wq = wp + (vec2(rw_n(wp * 0.35), rw_n(wp * 0.35 + 19.0)) - 0.5) * 1.7, wq2 = wp + (vec2(rw_n(wp * 1.3 + 3.0), rw_n(wp * 1.3 + 31.0)) - 0.5) * 0.4;
-  float seal = (1.0 - smoothstep(0.012, 0.03 + wide, rw_crack(wq * 0.21))) * smoothstep(0.6, 0.7, rw_n(wp * 0.021 + 4.0)) * smoothstep(0.3, 0.5, rw_n(wq * 0.3 + 61.0));
-  float crack = (1.0 - smoothstep(0.0, 0.016 + wide * 2.0, rw_crack(wq2 * 0.5))) * smoothstep(0.62, 0.74, rw_n(wp * 0.05 + 11.0)) * smoothstep(0.4, 0.6, rw_n(wq2 * 0.7 + 50.0));
-  float gator = (1.0 - smoothstep(0.0, 0.07 + wide * 6.0, rw_crack(wq2 * 4.6))) * smoothstep(0.74, 0.8, rw_n(wp * 0.085 + 23.0));
+  float seal = 0.0, crack = 0.0, gator = 0.0; if (fade > 0.0) { seal = smoothstep(0.6, 0.7, rw_n(wp * 0.021 + 4.0)) * smoothstep(0.3, 0.5, rw_n(wq * 0.3 + 61.0)); if (seal > 0.0) seal *= 1.0 - smoothstep(0.012, 0.03 + wide, rw_crack(wq * 0.21));
+  crack = smoothstep(0.62, 0.74, rw_n(wp * 0.05 + 11.0)) * smoothstep(0.4, 0.6, rw_n(wq2 * 0.7 + 50.0)); if (crack > 0.0) crack *= 1.0 - smoothstep(0.0, 0.016 + wide * 2.0, rw_crack(wq2 * 0.5));
+  gator = smoothstep(0.74, 0.8, rw_n(wp * 0.085 + 23.0)); if (gator > 0.0) gator *= 1.0 - smoothstep(0.0, 0.07 + wide * 6.0, rw_crack(wq2 * 4.6)); }
   vec2 pc = floor(wp / 11.0), pf = wp - (pc + 0.5) * 11.0; float pa = rw_h(pc + 9.1) * 6.2832, pe = step(rw_h(pc + 5.5), 0.2); vec2 ph = rw_h2(pc + 3.7);
   vec2 pq = vec2(cos(pa) * pf.x + sin(pa) * pf.y, cos(pa) * pf.y - sin(pa) * pf.x) - (rw_h2(pc + 1.3) - 0.5) * 4.0, pd = abs(pq) - vec2(0.5 + ph.x * 1.1, 0.35 + ph.y * 0.6);
   float psd = max(pd.x, pd.y) + (rw_n(wp * 2.2) - 0.5) * 0.035, patchM = (1.0 - smoothstep(0.0, 0.025, psd)) * pe, rim = (1.0 - smoothstep(0.0, 0.04 + wide, abs(psd))) * pe;
@@ -57,8 +57,8 @@ const ROAD_WEAR = (k) => /* glsl */`
 const YARD_WEAR = /* glsl */`
 { float rdist = length(vViewPosition), fade = 1.0 - smoothstep(40.0, 110.0, rdist);
   float st = rw_f(wp * 0.16 + 5.0), damp = smoothstep(0.55, 0.78, rw_f(wp * 0.07 + 31.0));
-  vec2 wq2 = wp + (vec2(rw_n(wp * 0.9 + 3.0), rw_n(wp * 0.9 + 31.0)) - 0.5) * 0.5; float crack = (1.0 - smoothstep(0.0, 0.02 + rdist * 0.001, rw_crack(wq2 * 0.42))) * smoothstep(0.45, 0.6, rw_n(wp * 0.04 + 8.0));
-  diffuseColor.rgb *= (0.86 + 0.26 * st) * mix(vec3(1.0), vec3(0.72, 0.74, 0.72), damp * 0.7); diffuseColor.rgb *= 1.0 - 0.55 * crack * fade; rwRough = -0.12 * damp; }`;
+  vec2 wq2 = wp + (vec2(rw_n(wp * 0.9 + 3.0), rw_n(wp * 0.9 + 31.0)) - 0.5) * 0.5; float crack = fade * smoothstep(0.45, 0.6, rw_n(wp * 0.04 + 8.0)); if (crack > 0.0) crack *= 1.0 - smoothstep(0.0, 0.02 + rdist * 0.001, rw_crack(wq2 * 0.42));
+  diffuseColor.rgb *= (0.86 + 0.26 * st) * mix(vec3(1.0), vec3(0.72, 0.74, 0.72), damp * 0.7); diffuseColor.rgb *= 1.0 - 0.55 * crack; rwRough = -0.12 * damp; }`;
 // Open plot ground: bare trodden earth with dry grass and weeds coming up in patches.
 const PLOT_WEAR = /* glsl */`
 { float g1 = rw_f(wp * 0.11 + 13.0), g2 = rw_f(wp * 0.9 + 3.0), grassM = smoothstep(0.46, 0.62, g1 * 0.75 + g2 * 0.25);
