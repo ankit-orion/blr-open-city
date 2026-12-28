@@ -56,7 +56,7 @@ export async function extend(ctx) {
   W.debris = makeDebris({ scene, W });
   const bike = new Bike(W); W.bike = bike; window.__ride.bike = bike;
   bike.say = (t) => say2(t);
-  const guns = makeGuns({ scene, W, bike, camera, canvas, say: (t) => say2(t) }); W.guns = guns; window.__ride.guns = guns;
+  const guns = makeGuns({ scene, W, bike, camera, canvas, say: (t, old) => say2(t, old) }); W.guns = guns; window.__ride.guns = guns;
   if (TOUCH) makeTouchPad({ bike, guns });
   { const vb = document.getElementById('viewBtn'); if (vb) { const lab = () => { vb.textContent = bike.view === 'tpp' ? 'View: behind' : bike.ride && bike.ride.foot ? 'View: eyes' : bike.ride && bike.ride.car ? 'View: driver' : 'View: rider'; }; bike.viewLabel = lab; lab(); bike.onView = lab; vb.addEventListener('click', () => { if (bike.enabled) bike.toggleView(); vb.blur(); }); } }
   { let best = null; for (const r of roads.list) if (r.name === 'Church Street') for (let i = 0; i < r.p.length; i += 2) if (!best || r.p[i] > best.x) best = { x: r.p[i], z: r.p[i + 1], r, i: i / 2 };
@@ -97,7 +97,7 @@ export async function extend(ctx) {
   // ---------- what to ride: chosen on the opening screen (and with 1, 2, 3 during the ride), remembered for next time ----------
   let choice = Q.get('ride') || Q.get('vehicle') || ''; if (!RIDES[choice]) { try { choice = localStorage.getItem('ride.vehicle') || ''; } catch (e) { choice = ''; } } if (!RIDES[choice]) choice = 'cycle';
   { const pick = $('pick'), btns = pick ? [...pick.querySelectorAll('button[data-ride]')] : [], by = $('byRide'), keys = $('keys');
-    const show = (R) => { for (const b of btns) b.setAttribute('aria-checked', b.dataset.ride === R.id ? 'true' : 'false'); if (by) by.textContent = R.by; if (keys) { keys.innerHTML = R.keys + (R.foot ? '' : ' <b>Enter</b> get out <b>G</b> gun') + ' <b>T</b> map <b>1</b><b>2</b><b>3</b> change ride'; keys.classList.remove('quiet'); delete hud.dataset.q; bike.dist = 0; } };
+    const show = (R) => { for (const b of btns) b.setAttribute('aria-checked', b.dataset.ride === R.id ? 'true' : 'false'); if (by) by.textContent = R.by; if (keys) { keys.innerHTML = R.keys + (R.foot ? '' : ' <b>Enter</b> get out') + ' <b>T</b> map <b>1</b><b>2</b><b>3</b> change ride'; keys.classList.remove('quiet'); delete hud.dataset.q; bike.dist = 0; } };
     for (const id of RIDE_IDS) if (id !== 'cycle') bike.setRide(id); /* built now, so that changing later is instant */ choice = bike.setRide(choice); if (bike.rideId !== choice) choice = bike.setRide('cycle'); show(bike.ride); try { localStorage.setItem('ride.vehicle', choice); } catch (e) { /* private window */ }
     bike.onRide = (R) => { if (RIDE_IDS.includes(R.id)) choice = R.id; document.body.classList.toggle('onfoot', !!R.foot); show(R); if (bike.viewLabel) bike.viewLabel(); };
     for (const b of btns) b.addEventListener('click', () => { if (state.mode === 'intro') bike.setRide(b.dataset.ride); b.blur(); });
@@ -114,7 +114,7 @@ export async function extend(ctx) {
     bike.teleport(x, z, h); tiles.pin = null; lastStreet = '\u0000'; hudT = 0; if (traffic && traffic.resettle) traffic.resettle(bike); setTimeout(() => { if (fade) fade.classList.remove('on'); }, 260); }, 230); };
   const bigmap = makeBigMap({ roads, city, bike, tiles, areaAt, onJump: jump, onPlace: (p) => { if (pcard) pcard.focus(p.n, p.x, p.z); }, onToggle: (on) => { for (const c in bike.keys) bike.keys[c] = false; if (audio && audio.hush) audio.hush(on); if (on) guns.release(); if (!on) window.focus(); } }); W.bigmap = bigmap; window.__ride.bigmap = bigmap; window.__ride.jump = jump;
   // a word to the rider that fades by itself
-  const sayEl = $('sayNote'); let sayT = 0; const say2 = (text) => { if (!sayEl) return; sayEl.textContent = text; sayEl.hidden = false; clearTimeout(sayT); sayT = setTimeout(() => { sayEl.hidden = true; }, 3200); };
+  const sayEl = $('sayNote'); let sayT = 0; const say2 = (text, old) => { if (!sayEl || (old && sayEl.textContent !== old)) return; /* with old: only takes that line away */ sayEl.textContent = text; sayEl.hidden = !text; clearTimeout(sayT); sayT = setTimeout(() => { sayEl.hidden = true; }, 3200); };
   // on foot beside a vehicle: what Enter would do
   const inEl = $('getIn'); let inWas = ''; const getInNote = () => { const R = bike.ride.foot ? bike.nearRide : null, t = R ? (bike.pad ? '' : 'Enter  ') + (R.leanMax ? 'Get on ' : 'Get in ') + (bike.nearOwn ? 'your ' : 'the ') + R.name.toLowerCase().replace('suv', 'SUV') : ''; if (t === inWas || !inEl) return; inWas = t; inEl.textContent = t; inEl.hidden = !t; };
   // into the water: the picture goes green as it sinks, and the ride starts again on the nearest road

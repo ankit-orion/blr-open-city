@@ -141,3 +141,4 @@ html,body{margin:0;height:100%;background:#0b0d10;overflow:hidden;font:500 15px/
 .onfoot #speed{visibility:hidden}
 #offBtn{right:calc(112px + env(safe-area-inset-right));bottom:calc(156px + env(safe-area-inset-bottom));width:68px;height:44px;border-radius:12px;font-size:13px!important}
 @media (orientation:landscape) and (max-height:520px){#offBtn{bottom:calc(146px + env(safe-area-inset-bottom))}}
+body:not(.onfoot) #gunBtn{display:none}
