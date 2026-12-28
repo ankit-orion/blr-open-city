@@ -63,7 +63,7 @@ export function buildTraffic({ scene, roads, ground, city, W }) {
   const seatPeople = (rd, kind, a, lean, d, o) => { const S = SEATS[kind]; if (!S || d > S.r) return; const an = pools[kind].g.anchors.seat; if (!S.open && o.lod === 2) return; // the coarse far shape is not see-through
     for (let i = 0; i < S.list.length; i++) { const st = S.list[i], sd = o.who * 64 + i; if (st.p !== undefined && hash(sd * 5 + 11) >= st.p) continue; const of = st.o;
       Sv.set(an[0] + (of ? of[0] : 0), an[1] + (of ? of[1] : 0), an[2] + (of ? of[2] : 0)).applyMatrix4(M);
-      rd.add(Sv.x, Sv.y, Sv.z, a, lean, st.pose, sd, st.far ? d + 24 : d, st.helmet && hash(sd * 7 + 3) < st.helmet ? 1 : 0, st.flags || 0); nRiders++; } };
+      rd.add(Sv.x + orgX, Sv.y, Sv.z + orgZ /* M is counted from the group's own place near the rider, the list from the map's middle */, a, lean, st.pose, sd, st.far ? d + 24 : d, st.helmet && hash(sd * 7 + 3) < st.helmet ? 1 : 0, st.flags || 0); nRiders++; } };
 
   // ---------- parked vehicles, decided once ----------
   // A street gives up a strip by the kerb to parked vehicles only where the traffic still has room beside it: both
