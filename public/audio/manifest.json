@@ -292,5 +292,40 @@
   "loop": false,
   "seconds": 2.0,
   "channels": 2
+ },
+ "body_1": {
+  "file": "body_1.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.45,
+  "channels": 1
+ },
+ "body_2": {
+  "file": "body_2.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.36,
+  "channels": 1
+ },
+ "fall_1": {
+  "file": "fall_1.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.95,
+  "channels": 1
+ },
+ "fall_2": {
+  "file": "fall_2.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 1.0,
+  "channels": 1
+ },
+ "fall_3": {
+  "file": "fall_3.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 0.62,
+  "channels": 1
  }
 }
