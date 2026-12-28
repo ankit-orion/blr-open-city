@@ -2,6 +2,7 @@ import { THREE, hash, clamp, damp, wrapPi } from './core.js';
 import { makeSolid, reach } from './physics.js';
 import { KERB } from './ground.js';
 import { addReactions, LANDS, RUN_STRIDE } from './reactions.js';
+import { addMoves } from './moves.js';
 import { handTurn, elbow, reachOut, gunAt, turnTo, about } from './aimpose.js';
 
 // People on the footpaths: scanned, motion-captured human models (Microsoft Rocketbox, MIT; see
@@ -169,7 +170,7 @@ function patch(mat, uniforms, animTex, opacity, propRow, helmet, suit) {
   return mat;
 }
 
-async function loadAvatar(entry, uniforms, skel) {
+async function loadAvatar(entry, uniforms, skel, moves) {
   // the normal and roughness atlas is optional: without it the person is drawn smooth
   const [buf, tex, ntex] = await Promise.all([fetch(DIR + entry.name + '.bin').then((r) => { if (!r.ok) throw new Error(r.status + ' ' + entry.name + '.bin'); return r.arrayBuffer(); }), new THREE.TextureLoader().loadAsync(DIR + entry.name + '.jpg'),
     new THREE.TextureLoader().loadAsync(DIR + entry.name + '_n.jpg').catch(() => { console.warn('people: no normal map for ' + entry.name); return null; })]);
@@ -180,7 +181,7 @@ async function loadAvatar(entry, uniforms, skel) {
   if (ntex) { ntex.colorSpace = THREE.NoColorSpace; ntex.anisotropy = 4; ntex.wrapS = ntex.wrapT = THREE.ClampToEdgeWrapping; }
   const attrs = { position: new THREE.BufferAttribute(sec('pos', Float32Array), 3), uv: new THREE.BufferAttribute(sec('uv', Uint16Array), 2, true), aSkinI: new THREE.BufferAttribute(sec('si', Uint8Array), 4), aSkinW: new THREE.BufferAttribute(sec('sw', Uint8Array), 4, true) };
   const nb = new THREE.InterleavedBuffer(sec('nrm', Int8Array), 4); attrs.normal = new THREE.InterleavedBufferAttribute(nb, 3, 0, true); attrs.aOp = new THREE.InterleavedBufferAttribute(nb, 1, 3, true);
-  const frames = addReactions(meta, sec('anim', Uint16Array), sec('pos', Float32Array), sec('si', Uint8Array), sec('sw', Uint8Array), sec('nrm', Int8Array), skel); // with the stumbles and falls of src/reactions.js behind the recorded clips
+  const body = [sec('pos', Float32Array), sec('si', Uint8Array), sec('sw', Uint8Array), sec('nrm', Int8Array), skel], frames = addReactions(meta, addMoves(meta, sec('anim', Uint16Array), ...body, moves), ...body); // with the recorded run and brisk walk of src/moves.js and the stumbles and falls of src/reactions.js behind the recorded clips
   const anim = new THREE.DataTexture(frames, meta.animSize[0], meta.animSize[1], THREE.RGBAFormat, THREE.HalfFloatType); anim.minFilter = anim.magFilter = THREE.NearestFilter; anim.generateMipmaps = false; anim.needsUpdate = true;
   const mat = patch(new THREE.MeshStandardMaterial({ map: tex, normalMap: ntex, normalScale: new THREE.Vector2(NORMAL, NORMAL), roughness: 0.82, metalness: 0, side: THREE.FrontSide, shadowSide: THREE.DoubleSide, alphaTest: meta.opacity ? 0.5 : 0, alphaToCoverage: !!meta.opacity }), uniforms, anim, meta.opacity, meta.propRow ?? -1, meta.helmet, meta.suit);
   const depth = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uniforms, anim, false, meta.propRow ?? -1, meta.helmet, meta.suit);
@@ -203,8 +204,8 @@ async function loadAvatar(entry, uniforms, skel) {
 export async function loadCrowd({ scene, uniforms }) {
   const group = new THREE.Group(); group.name = 'people'; scene.add(group);
   let index = null; try { const r = await fetch(DIR + 'index.json'); if (!r.ok) throw new Error(r.status + ' index.json'); index = await r.json(); } catch (e) { console.warn('people: no models (' + e.message + ')'); }
-  const joints = await fetch(DIR + 'joints.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})); // without it people cannot be knocked over: they stand like posts
-  const avatars = (await Promise.all((index ? index.avatars : []).map((e) => loadAvatar(e, uniforms, joints[e.name]).catch((err) => { console.warn('people: skipped ' + e.name + ' (' + err.message + ')'); return null; })))).filter(Boolean);
+  const small = (f) => fetch(DIR + f).then((r) => (r.ok ? r.json() : {})).catch(() => ({})), [joints, moves] = await Promise.all([small('joints.json'), small('moves.json')]); // without it people cannot be knocked over: they stand like posts
+  const avatars = (await Promise.all((index ? index.avatars : []).map((e) => loadAvatar(e, uniforms, joints[e.name], moves).catch((err) => { console.warn('people: skipped ' + e.name + ' (' + err.message + ')'); return null; })))).filter(Boolean);
   for (const av of avatars) { for (const l of av.lods) group.add(l.im); group.add(av.shadow.im); }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), QL = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), FW = new THREE.Vector3(0, 0, 1), AM = new THREE.Matrix4();
   // one instance, at the matrix M: tint -1 is khaki, helm 0 is no helmet, minLod keeps the nearest level of detail away
@@ -392,7 +393,7 @@ async function start({ scene, roads, city, uniforms, W }, riders) {
     tx *= q.sg; tz *= q.sg; let to = Math.atan2(tx, tz) + clamp(pull * q.sg, -0.6, 0.6); // back towards its line, a little to one side
     q.look = (q.look || 0) - dt; if (q.look <= 0) { q.look = 0.12; q.off = 0; const T = W && W.traffic, shut = (h) => { for (const d of [0.7, 1.5]) { const x = w.x + Math.sin(h) * d, z = w.z + Math.cos(h) * d; if (solid && solid.hit(x, z, 0.25)) return true; if (T && T.hits && T.hits(x, z, 0.28)) return true; } return false; }; if (shut(to)) { q.off = null; for (const o of [0.6, -0.6, 1.15, -1.15]) if (!shut(to + o)) { q.off = o; break; } if (q.off === null) { q.shut = (q.shut || 0) + 1; q.off = 0; if (q.shut > 5) { q.duck = true; q.t = 0; q.len = 4 + hash(w.id + frame) * 3; } } } else q.shut = 0; }
     to += q.off || 0; const e = TURN(w, to, 6.5, dt), want = q.shut ? 0 : q.sp * w.scale * (e > 1.2 ? 0.3 : 1); w.v += clamp(want - w.v, -9 * dt, 5.5 * dt); const dx = Math.sin(w.h) * w.v * dt, dz = Math.cos(w.h) * w.v * dt; if (!(solid && solid.inBuilding(w.x + dx * 4, w.z + dz * 4))) { w.x += dx; w.z += dz; } else q.shut = 1;
-    const c = C.run; w.cyc = ((w.cyc || 0) + (Math.max(w.v, 0.5) * dt * c.len) / (RUN_STRIDE * w.scale)) % c.len; place(w, c, w.x, w.yy, w.z, w.h, d2, w.cyc, 0); return true;
+    const c = C.run; w.cyc = ((w.cyc || 0) + (Math.max(w.v, 0.5) * dt * c.len) / ((c.stride || RUN_STRIDE) * w.scale)) % c.len; place(w, c, w.x, w.yy, w.z, w.h, d2, w.cyc, 0); return true;
   }
   // the first person a line from (ox, oy, oz) along (dx, dy, dz) meets within `most` metres: { t, w } or null
   function ray(ox, oy, oz, dx, dy, dz, most) { let best = null; const hh = dx * dx + dz * dz; if (hh < 1e-6) return null;
@@ -569,8 +570,8 @@ async function start({ scene, roads, city, uniforms, W }, riders) {
   const footZ = (av, clip, t, k) => { const f = crowd.frameOf(av, clip, t, probe), j = av.skel.j[k], o = j[0] * 12 + 8; return f[o] * j[1] + f[o + 1] * j[2] + f[o + 2] * j[3] + f[o + 3]; }, footY = (f, av, k) => { const j = av.skel.j[k], o = j[0] * 12 + 4; return f[o] * j[1] + f[o + 1] * j[2] + f[o + 2] * j[3] + f[o + 3]; }, probe = new Float32Array(1200);
   const inStep = (av, walk, run) => { if (av.runOff !== undefined) return av.runOff; const back = (c, len) => { let b = 1e9, at = 0; for (let i = 0; i < 48; i++) { const z = footZ(av, c, (i / 48) * len, 'LFoot') - footZ(av, c, (i / 48) * len, 'RFoot'); if (z < b) { b = z; at = i / 48; } } return at; }; return (av.runOff = back(run, runLen(run)) - back(walk, walk.frames / walk.fps)); }, runLen = (c) => (c.kind === 'react' ? c.len : c.frames / c.fps);
   const fastWalk = (av) => av.walks.reduce((a, b) => (b.speed > a.speed ? b : a), av.walks[0]), feet = { LFoot: false, RFoot: false, rest: 0, av: null };
-  function drawMe(dt) { const p = riders.me; if (!p || !p.on) return; const body = p.outfit === 'cyclist' && riders.body ? riders.body : null, suit = p.outfit === 'suit' && crowd.suited, av = suit || mine(body), C = av.clips, k = 0.97, walk = fastWalk(av), av0 = Math.abs(p.v), run = C.run || walk, off = C.run ? inStep(av, walk, run) : 0;
-    const wr = av0 > 2.3 ? 1 : 0, wi = av0 < 0.12 ? 1 : 0; leg.r = damp(leg.r, wr, 9, dt); leg.i = damp(leg.i, wi, 9, dt); leg.w = Math.max(0, 1 - leg.r - leg.i); leg.t += dt; const L = walk.speed * (walk.frames / walk.fps) * k * (1 - leg.r) + RUN_STRIDE * k * leg.r * clamp(0.75 + av0 * 0.075, 0.9, 1.3); leg.u = (((leg.u + (p.v * dt) / (L || 1)) % 1) + 1) % 1;
+  function drawMe(dt) { const p = riders.me; if (!p || !p.on) return; const body = p.outfit === 'cyclist' && riders.body ? riders.body : null, suit = p.outfit === 'suit' && crowd.suited, av = suit || mine(body), C = av.clips, k = 0.97, walk = C.brisk || fastWalk(av), av0 = Math.abs(p.v), run = C.run || walk, off = C.run ? inStep(av, walk, run) : 0;
+    const wr = av0 > 2.3 ? 1 : 0, wi = av0 < 0.12 ? 1 : 0; leg.r = damp(leg.r, wr, 9, dt); leg.i = damp(leg.i, wi, 9, dt); leg.w = Math.max(0, 1 - leg.r - leg.i); leg.t += dt; const L = walk.speed * (walk.frames / walk.fps) * k * (1 - leg.r) + (run.stride || RUN_STRIDE) * k * leg.r * clamp(0.7 + av0 * 0.1, 1, 1.12); /* flat out the steps get a little longer, not only quicker */ leg.u = (((leg.u + (p.v * dt) / (L || 1)) % 1) + 1) % 1;
     crowd.walk(av, [[C.idle || av.idles[0], leg.t, leg.i], [walk, leg.u * (walk.frames / walk.fps), leg.w], [run, (leg.u + off + 1) * runLen(run), leg.r]], p.x, p.y, p.z, p.a, k, p.dist, suit ? 0 : meT, suit ? 17 : 0, p.aim && p.aim.on ? p.aim : null, body);
     // a foot has landed when it is down after having been well up (heights are of the ankle, against the lowest it gets)
     const row = crowd.posed; if (feet.av !== av) { feet.av = av; feet.rest = 1e9; const f = crowd.frameOf(av, C.idle || av.idles[0], 0, probe); feet.rest = (footY(f, av, 'LFoot') + footY(f, av, 'RFoot')) / 2; }

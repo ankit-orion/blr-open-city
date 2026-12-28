@@ -43,7 +43,7 @@ export const RIDES = {
 export const RIDE_IDS = ['cycle', 'moto', 'car'];
 // ---------- on foot, and the vehicles of the street ----------
 RIDES.foot = { id: 'foot', foot: true, mass: 75, name: 'On foot', by: 'on foot', probes: [[0, 0.28]], halfL: 0.3, halfW: 0.3, front: 0.1, eye: [0, 1.6, 0], pitch: 0, fov: 72, gunCam: [1.75, 0.5, 1.58], cam: { d: 3.9, dv: 0.06, h: 1.35, look: 2, min: 0.7, fov: 58 },
-  walk: 1.55, run: 5, keys: '<b>W</b><b>A</b><b>S</b><b>D</b> walk <b>Shift</b> run <b>Enter</b> get in <b>Q</b> next gun <b>click</b> fire <b>V</b> view <b>drag</b> look <b>M</b> sound' };
+  walk: 1.55, run: 4.6, keys: '<b>W</b><b>A</b><b>S</b><b>D</b> walk <b>Shift</b> run <b>Enter</b> get in <b>Q</b> next gun <b>click</b> fire <b>V</b> view <b>drag</b> look <b>M</b> sound' };
 const CARKEYS = '<b>W</b> throttle <b>S</b> brake, hold to reverse <b>A</b><b>D</b> steer <b>Space</b> horn <b>V</b> view <b>drag</b> look <b>M</b> sound';
 // their sizes, wheelbase, seat and eye come from the model when it is first taken (fit() below)
 const street = (id, name, o) => { RIDES[id] = { id, kind: id, street: true, name, by: 'by ' + name.toLowerCase(), color: 0xffffff, shift: 0.26, brake2: 0, pitchW: 8, keys: CARKEYS, probes: [[0, 1]], halfL: 2, halfW: 0.9, front: 1.2, eye: [0.36, 1.2, 0], pitch: -0.06, fov: 68, gunCam: [4, 1.1, 1.8], cam: { d: 5.6, dv: 0.03, h: 1.2, look: 3, min: 2.6, fov: 56 }, ...o }; };
