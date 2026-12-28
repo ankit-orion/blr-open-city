@@ -15,6 +15,7 @@ import { RIDES, RIDE_IDS, ridePictures } from './rides.js';
 import { buildPeople } from './people.js';
 import { buildFar } from './far.js';
 import { makeDebris } from './debris.js';
+import { makeGuns } from './guns.js';
 
 export async function extend(ctx) {
   const { scene, camera, state, city, index, roads, ground, mats, say, tick, sun, Q, canvas } = ctx;
@@ -54,8 +55,10 @@ export async function extend(ctx) {
   // ---------- the bike, and where the ride begins: the Brigade Road end of Church Street, facing west ----------
   W.debris = makeDebris({ scene, W });
   const bike = new Bike(W); W.bike = bike; window.__ride.bike = bike;
-  if (TOUCH) makeTouchPad({ bike });
-  { const vb = document.getElementById('viewBtn'); if (vb) { const lab = () => { vb.textContent = bike.view === 'tpp' ? 'View: behind' : bike.ride && bike.ride.kind === 'supercar' ? 'View: driver' : 'View: rider'; }; bike.viewLabel = lab; lab(); bike.onView = lab; vb.addEventListener('click', () => { if (bike.enabled) bike.toggleView(); vb.blur(); }); } }
+  bike.say = (t) => say2(t);
+  const guns = makeGuns({ scene, W, bike, camera, canvas, say: (t) => say2(t) }); W.guns = guns; window.__ride.guns = guns;
+  if (TOUCH) makeTouchPad({ bike, guns });
+  { const vb = document.getElementById('viewBtn'); if (vb) { const lab = () => { vb.textContent = bike.view === 'tpp' ? 'View: behind' : bike.ride && bike.ride.foot ? 'View: eyes' : bike.ride && bike.ride.car ? 'View: driver' : 'View: rider'; }; bike.viewLabel = lab; lab(); bike.onView = lab; vb.addEventListener('click', () => { if (bike.enabled) bike.toggleView(); vb.blur(); }); } }
   { let best = null; for (const r of roads.list) if (r.name === 'Church Street') for (let i = 0; i < r.p.length; i += 2) if (!best || r.p[i] > best.x) best = { x: r.p[i], z: r.p[i + 1], r, i: i / 2 };
     if (!best) { const r = roads.list.find((q) => q.name === 'Mahatma Gandhi Road') || roads.list.find((q) => q.k <= 3 && q.len > 40) || roads.list[0]; best = { x: r.p[0], z: r.p[1], r, i: 0 }; }
     const r = best.r, n = r.p.length / 2, j = best.i === 0 ? 1 : best.i - 1; const dx = r.p[j * 2] - best.x, dz = r.p[j * 2 + 1] - best.z, l = Math.hypot(dx, dz) || 1; bike.place(best.x + (dx / l) * 14, best.z + (dz / l) * 14, Math.atan2(dx, -dz)); }
@@ -94,9 +97,9 @@ export async function extend(ctx) {
   // ---------- what to ride: chosen on the opening screen (and with 1, 2, 3 during the ride), remembered for next time ----------
   let choice = Q.get('ride') || Q.get('vehicle') || ''; if (!RIDES[choice]) { try { choice = localStorage.getItem('ride.vehicle') || ''; } catch (e) { choice = ''; } } if (!RIDES[choice]) choice = 'cycle';
   { const pick = $('pick'), btns = pick ? [...pick.querySelectorAll('button[data-ride]')] : [], by = $('byRide'), keys = $('keys');
-    const show = (R) => { for (const b of btns) b.setAttribute('aria-checked', b.dataset.ride === R.id ? 'true' : 'false'); if (by) by.textContent = R.by; if (keys) { keys.innerHTML = R.keys + ' <b>T</b> map <b>1</b><b>2</b><b>3</b> change ride'; keys.classList.remove('quiet'); delete hud.dataset.q; bike.dist = 0; } };
+    const show = (R) => { for (const b of btns) b.setAttribute('aria-checked', b.dataset.ride === R.id ? 'true' : 'false'); if (by) by.textContent = R.by; if (keys) { keys.innerHTML = R.keys + (R.foot ? '' : ' <b>Enter</b> get out <b>G</b> gun') + ' <b>T</b> map <b>1</b><b>2</b><b>3</b> change ride'; keys.classList.remove('quiet'); delete hud.dataset.q; bike.dist = 0; } };
     for (const id of RIDE_IDS) if (id !== 'cycle') bike.setRide(id); /* built now, so that changing later is instant */ choice = bike.setRide(choice); if (bike.rideId !== choice) choice = bike.setRide('cycle'); show(bike.ride); try { localStorage.setItem('ride.vehicle', choice); } catch (e) { /* private window */ }
-    bike.onRide = (R) => { choice = R.id; show(R); if (bike.viewLabel) bike.viewLabel(); };
+    bike.onRide = (R) => { if (RIDE_IDS.includes(R.id)) choice = R.id; document.body.classList.toggle('onfoot', !!R.foot); show(R); if (bike.viewLabel) bike.viewLabel(); };
     for (const b of btns) b.addEventListener('click', () => { if (state.mode === 'intro') bike.setRide(b.dataset.ride); b.blur(); });
     bike.riderReady.finally(() => { const r = bike.rider, things = [{ id: 'cycle', object: bike.model.root, size: 1.75, w: 0.6, h: 1.78 }]; for (const id of RIDE_IDS) { const mo = bike.motors[id]; if (mo) things.push({ id, object: mo.root, size: mo.length, w: mo.width, h: mo.height }); }
       if (r) r.setHead(true); const pics = ridePictures(things, scene.environment); if (r) r.setHead(bike.view === 'tpp'); for (const b of btns) { const u = pics[b.dataset.ride]; if (u) b.querySelector('.pic').style.backgroundImage = 'url(' + u + ')'; else if (!bike.motors[b.dataset.ride] && b.dataset.ride !== 'cycle') b.hidden = true; } }); }
@@ -109,9 +112,11 @@ export async function extend(ctx) {
   // a jump: the picture fades, the tile at that place is fetched and built if it is not there (the fade stays until it is), and the rider is put down on the road
   let jumpN = 0; const jump = (x, z, h) => { if (fade) fade.classList.add('on'); clearTimeout(jumpT); const me = ++jumpN; jumpT = setTimeout(async () => { tiles.pin = { x, z }; await tiles.loadAt(x, z); if (me !== jumpN) return; const o = bigmap && tiles.ready(x, z) ? bigmap.roadAt(x, z) : null; if (o && Math.hypot(o.px - x, o.pz - z) < 60) { x = o.px; z = o.pz; h = h !== undefined && Math.cos(o.h - h) < 0 ? o.h + Math.PI : o.h; } /* the real road, now that it is there (the big map only knows a simplified one) */
     bike.teleport(x, z, h); tiles.pin = null; lastStreet = '\u0000'; hudT = 0; if (traffic && traffic.resettle) traffic.resettle(bike); setTimeout(() => { if (fade) fade.classList.remove('on'); }, 260); }, 230); };
-  const bigmap = makeBigMap({ roads, city, bike, tiles, areaAt, onJump: jump, onPlace: (p) => { if (pcard) pcard.focus(p.n, p.x, p.z); }, onToggle: (on) => { for (const c in bike.keys) bike.keys[c] = false; if (audio && audio.hush) audio.hush(on); if (!on) window.focus(); } }); W.bigmap = bigmap; window.__ride.bigmap = bigmap; window.__ride.jump = jump;
+  const bigmap = makeBigMap({ roads, city, bike, tiles, areaAt, onJump: jump, onPlace: (p) => { if (pcard) pcard.focus(p.n, p.x, p.z); }, onToggle: (on) => { for (const c in bike.keys) bike.keys[c] = false; if (audio && audio.hush) audio.hush(on); if (on) guns.release(); if (!on) window.focus(); } }); W.bigmap = bigmap; window.__ride.bigmap = bigmap; window.__ride.jump = jump;
   // a word to the rider that fades by itself
   const sayEl = $('sayNote'); let sayT = 0; const say2 = (text) => { if (!sayEl) return; sayEl.textContent = text; sayEl.hidden = false; clearTimeout(sayT); sayT = setTimeout(() => { sayEl.hidden = true; }, 3200); };
+  // on foot beside a vehicle: what Enter would do
+  const inEl = $('getIn'); let inWas = ''; const getInNote = () => { const R = bike.ride.foot ? bike.nearRide : null, t = R ? (bike.pad ? '' : 'Enter  ') + (R.leanMax ? 'Get on ' : 'Get in ') + (bike.nearOwn ? 'your ' : 'the ') + R.name.toLowerCase().replace('suv', 'SUV') : ''; if (t === inWas || !inEl) return; inWas = t; inEl.textContent = t; inEl.hidden = !t; };
   // into the water: the picture goes green as it sinks, and the ride starts again on the nearest road
   bike.onSunk = () => { const o = bigmap && bigmap.roadAt(bike.x, bike.z); if (o) bike.teleport(o.px, o.pz, o.h); else bike.sink = null; lastStreet = '\u0000'; hudT = 0; say2('You went into the water. Back on the nearest road.'); if (fade) { fade.style.transition = ''; fade.style.background = ''; fade.style.opacity = ''; } };
   const sinkFade = () => { if (!fade) return; if (bike.sink) { fade.style.transition = 'none'; fade.style.background = '#0b2a27'; fade.style.opacity = String(clamp((bike.sink.t - 0.8) / 1.1, 0, 1)); } };
@@ -137,13 +142,13 @@ export async function extend(ctx) {
       sun.userData.cx = undefined; if (camera.near !== 0.08) { camera.near = 0.08; camera.updateProjectionMatrix(); if (window.__ride.post) window.__ride.post.smooth = 0; }
       /* the streets just ahead are still being built (a fast ride into a part of the city that has not arrived): the ride waits at the edge rather than run onto nothing */
       { const fx = Math.sin(bike.h), fz = -Math.cos(bike.h), la = (bike.v < 0 ? -1 : 1) * (6 + Math.abs(bike.v) * 0.25), was = held; held = !tiles.ready(bike.x + fx * la, bike.z + fz * la) || !tiles.ready(bike.x, bike.z); if (held && !was) { tiles.stats.held++; if (sayEl) { sayEl.textContent = 'Loading the streets ahead…'; sayEl.hidden = false; clearTimeout(sayT); } } else if (!held && was && sayEl) sayEl.hidden = true; }
-      if (!held) bike.update(dt); bike.applyCamera(camera, dt); state.view = PHONE ? 1100 : 1500; setShadow(115); updateHud(dt); sinkFade(); if (pcard) pcard.update(dt, bike.x, bike.z, bike.h, bike.v, camera);
+      if (!held) bike.update(dt); bike.applyCamera(camera, dt); guns.update(dt); state.view = PHONE ? 1100 : 1500; setShadow(115); updateHud(dt); sinkFade(); getInNote(); if (pcard) pcard.update(dt, bike.x, bike.z, bike.h, bike.v, camera);
     }
     if (clutter) clutter.update(dt, camera); if (W.litter) W.litter.update(camera);
     if (traffic) traffic.update(dt, bike, camera);
     if (people.riders && state.mode !== 'intro') { if (!traffic) people.riders.begin(); bike.seatRider(people.riders, camera); }
     people.update(dt, state.mode === 'intro' ? { x: 1e6, z: 1e6 } : bike);
-    W.debris.update(dt, camera);
+    guns.place(); W.debris.update(dt, camera);
     if (audio) audio.update(dt, bike, W, traffic);
     bike.events.length = 0; if (traffic) traffic.events.length = 0;
   };

@@ -16,7 +16,7 @@ export const RIDES = {
     vmax: 7.3, sprint: 10.6, acc: 2.3, accSprint: 2.9, fade: 0.55, drag0: 0.16, drag2: 0.011, brake: 6.5, rev: 1.7, revAcc: 2.4,
     steerIn: 4.5, steerOut: 7, leanMax: 0.44, rmin: 1.9, alat: 7.5, tyreR: 0.02, leanW: 9, leanZ: 1, spot: 0.5, barMax: 0.6, rearB: 0.66, wb: 1.12, scrub: 0.012, pitchK: 0,
     probes: [[0.6, 0.26], [0.02, 0.3], [-0.62, 0.26]], halfL: 0.92, halfW: 0.36, front: 0.6,
-    eye: [0, 1.56, 0.42], pitch: -0.25, fov: 70, cam: { d: 3.5, dv: 0.09, h: 1.22, look: 2.2, min: 0.9, fov: 58 },
+    eye: [0, 1.56, 0.42], pitch: -0.25, fov: 70, gunCam: [2.25, 0.62, 1.62], cam: { d: 3.5, dv: 0.09, h: 1.22, look: 2.2, min: 0.9, fov: 58 },
     keys: '<b>W</b> pedal <b>S</b> brake, hold to go back <b>A</b><b>D</b> steer <b>Shift</b> sprint <b>Space</b> bell <b>V</b> view <b>drag</b> look <b>M</b> sound',
   },
   // Motors: gears (the speed at the top of each gear, m/s), shift (seconds without drive at a change up), acc (the most the tyres can push, m/s2),
@@ -26,7 +26,7 @@ export const RIDES = {
     gears: [11, 19, 28, 37], shift: 0.18, acc: 6.2, power: 120, drag0: 0.5, drag2: 0.00218, engBrake: 0.8, brake: 10.5, brake2: 0, rev: 1.2, revAcc: 2,
     steerIn: 4.5, steerOut: 7, leanMax: 0.36, rmin: 3.0, alat: 16, tyreR: 0.065, leanW: 8, leanZ: 1, spot: 0, barMax: 0.14, rearB: 0.75, wb: 1.5, scrub: 0.015, pitchK: 0.0016, pitchW: 8,
     probes: [[0.78, 0.32], [0.05, 0.36], [-0.72, 0.32]], halfL: 1.15, halfW: 0.42, front: 0.78,
-    eye: [0, 1.46, 0.12], pitch: -0.14, fov: 72, cam: { d: 4.4, dv: 0.03, h: 1.15, look: 2.6, min: 1.3, fov: 58 },
+    eye: [0, 1.46, 0.12], pitch: -0.14, fov: 72, gunCam: [2.7, 0.68, 1.6], cam: { d: 4.4, dv: 0.03, h: 1.15, look: 2.6, min: 1.3, fov: 58 },
     keys: '<b>W</b> throttle <b>S</b> brake, hold to go back <b>A</b><b>D</b> steer <b>Space</b> horn <b>V</b> view <b>drag</b> look <b>M</b> sound',
   },
   // The car: lock (the front wheels' most, radians), alat + aero * v * v up to alatMax (the sideways grip, m/s2: the wings press it down at speed),
@@ -36,11 +36,30 @@ export const RIDES = {
     gears: [17, 27, 38, 50, 63, 78, 97], shift: 0.13, acc: 12, power: 430, drag0: 0.7, drag2: 0.000424, engBrake: 1.0, brake: 15, brake2: 0.0012, rev: 6, revAcc: 4.5,
     steerIn: 3.8, steerOut: 5.5, wb: 2.75, lock: 0.456, alat: 24, aero: 0.003, alatMax: 38, roll: 0.034, rollW: 9, pitchK: 0.0014, pitchW: 9, rearB: 1.38, scrub: 0.02,
     probes: [[1.38, 0.92], [0.46, 0.95], [-0.46, 0.95], [-1.38, 0.92]], halfL: 2.23, halfW: 1.0, front: 1.6,
-    eye: [0.36, 1.0, 0.1], pitch: -0.05, fov: 68, cam: { d: 6.0, dv: 0.022, h: 1.05, look: 3.4, min: 2.9, fov: 56 },
+    eye: [0.36, 1.0, 0.1], pitch: -0.05, fov: 68, gunCam: [4.4, 1.15, 1.62], cam: { d: 6.0, dv: 0.022, h: 1.05, look: 3.4, min: 2.9, fov: 56 },
     keys: '<b>W</b> throttle <b>S</b> brake, hold to reverse <b>A</b><b>D</b> steer <b>Space</b> horn <b>V</b> view <b>drag</b> look <b>M</b> sound',
   },
 };
 export const RIDE_IDS = ['cycle', 'moto', 'car'];
+// ---------- on foot, and the vehicles of the street ----------
+RIDES.foot = { id: 'foot', foot: true, mass: 75, name: 'On foot', by: 'on foot', probes: [[0, 0.28]], halfL: 0.3, halfW: 0.3, front: 0.1, eye: [0, 1.6, 0], pitch: 0, fov: 72, gunCam: [1.75, 0.5, 1.58], cam: { d: 3.9, dv: 0.06, h: 1.35, look: 2, min: 0.7, fov: 58 },
+  walk: 1.45, jog: 3.6, run: 6.2, keys: '<b>W</b><b>A</b><b>S</b><b>D</b> walk <b>Shift</b> run <b>Enter</b> get in <b>Q</b> next gun <b>click</b> fire <b>V</b> view <b>drag</b> look <b>M</b> sound' };
+const CARKEYS = '<b>W</b> throttle <b>S</b> brake, hold to reverse <b>A</b><b>D</b> steer <b>Space</b> horn <b>V</b> view <b>drag</b> look <b>M</b> sound';
+// their sizes, wheelbase, seat and eye come from the model when it is first taken (fit() below)
+const street = (id, name, o) => { RIDES[id] = { id, kind: id, street: true, name, by: 'by ' + name.toLowerCase(), color: 0xffffff, shift: 0.26, brake2: 0, pitchW: 8, keys: CARKEYS, probes: [[0, 1]], halfL: 2, halfW: 0.9, front: 1.2, eye: [0.36, 1.2, 0], pitch: -0.06, fov: 68, gunCam: [4, 1.1, 1.8], cam: { d: 5.6, dv: 0.03, h: 1.2, look: 3, min: 2.6, fov: 56 }, ...o }; };
+const saloon = { car: true, slipDec: 9, spinMax: 4, drag0: 0.5, engBrake: 0.9, brake: 9, rev: 4, revAcc: 3, steerIn: 3.2, steerOut: 5, lock: 0.56, alat: 11, aero: 0, alatMax: 11, rollW: 8, pitchK: 0.0028, scrub: 0.03, sound: 'eng_car', horn: 'horn_car' };
+street('hatch', 'Hatchback', { ...saloon, mass: 1050, gears: [9, 17, 26, 35, 43], acc: 4.8, power: 62, drag2: 0.0005, roll: 0.055, pose: 'drive' });
+street('sedan', 'Sedan', { ...saloon, mass: 1300, gears: [10, 19, 29, 39, 49], acc: 5.2, power: 76, drag2: 0.00042, roll: 0.05, pose: 'drive', seatUp: -0.04 });
+street('suv', 'SUV', { ...saloon, mass: 1900, gears: [9, 17, 26, 35, 44], acc: 4.8, power: 70, drag2: 0.0005, alat: 9.5, alatMax: 9.5, roll: 0.075, pose: 'drive_suv' });
+street('auto', 'Auto', { ...saloon, mass: 400, gears: [5, 9, 13, 17], acc: 2.8, power: 21, drag2: 0.0022, alat: 7.5, alatMax: 7.5, lock: 0.7, roll: 0.07, rollW: 7, brake: 6.5, sound: 'eng_auto', horn: 'horn_auto', pose: 'autodrv' });
+street('tempo', 'Tempo', { ...saloon, mass: 3500, gears: [6, 11, 17, 25], acc: 2.8, power: 28, drag2: 0.0008, alat: 7, alatMax: 7, roll: 0.06, rollW: 6, brake: 7, rev: 3, sound: 'eng_bus', horn: 'horn_bus', pose: 'drive_tempo' });
+street('bus', 'Bus', { ...saloon, mass: 12000, gears: [5, 10, 15, 22], acc: 1.9, power: 19, drag2: 0.0007, alat: 5.5, alatMax: 5.5, lock: 0.78, roll: 0.05, rollW: 5, brake: 6.5, rev: 3, sound: 'eng_bus', horn: 'horn_bus', eyeAhead: 0.62, pose: 'drive_bus' });
+const wheeler = { ...RIDES.moto, id: undefined, color: undefined, kindElse: undefined, suit: 0, keys: RIDES.moto.keys, helmet: 1, pitch: -0.12 };
+street('scooter', 'Scooter', { ...wheeler, id: 'scooter', kind: 'scooter', name: 'Scooter', by: 'by scooter', mass: 170, gears: [26], acc: 3.7, power: 38, drag2: 0.0016, brake: 7.5, alat: 10, rmin: 2.3, pose: 'scooter', sound: 'eng_bike', horn: 'horn_auto' });
+street('motorbike', 'Motorbike', { ...wheeler, id: 'motorbike', kind: 'motorbike', name: 'Motorbike', by: 'by motorbike', mass: 210, gears: [9, 16, 24, 32], acc: 5.4, power: 80, drag2: 0.0019, brake: 9, alat: 12, rmin: 2.7, pose: 'moto', horn: 'horn_auto' });
+RIDES.car.car = true;
+// what the model says about a vehicle of the street: how big it is, the circles it is to anything solid, where to look at it from
+export function fit(R, mo) { if (!R.street || R.fitted) return R; R.fitted = true; const L = mo.length / 2, W = mo.width / 2, h = mo.height; R.halfL = L; R.halfW = W; R.wb = mo.wheelbase > 0.5 ? mo.wheelbase : R.wb; R.rearB = mo.rearB || R.rearB; if (!R.car) return R; const r = W * 0.97, end = L - r * 0.9, n = Math.max(2, Math.ceil((end * 2) / (r * 1.1)) + 1); R.probes = Array.from({ length: n }, (_, i) => [end - (i * 2 * end) / (n - 1), r]); R.front = L * 0.72; R.cam = { d: 2.2 + L * 1.75, dv: 0.03, h: 0.4 + h * 0.55, look: 2 + L * 0.6, min: L + 0.8, fov: 56 }; R.gunCam = [1.6 + L * 1.3, W + 0.2, h + 0.35]; return R; }
 
 // One set of materials for the player's motor vehicles (the traffic keeps its own).
 let mats = null;
@@ -49,7 +68,7 @@ const PARTS = ['paint', 'trim', 'glass', 'chrome', 'lights', 'interior', 'plate'
 function partGroup(parts, paint, M = materials()) {
   const g = new THREE.Group();
   for (const name of PARTS) { const geo = parts && parts[name]; if (!geo || !geo.attributes || !geo.attributes.position || !geo.attributes.position.count) continue;
-    const m = new THREE.Mesh(geo, name === 'paint' ? paint : M[name]); m.castShadow = name !== 'glass'; m.receiveShadow = true; if (name === 'glass') m.renderOrder = 2; g.add(m); }
+    const m = new THREE.Mesh(geo, name === 'paint' ? paint : M[name]); m.castShadow = name !== 'glass'; m.receiveShadow = true; if (name === 'glass') { m.renderOrder = 2; m.userData.pane = true; } g.add(m); }
   return g;
 }
 
@@ -59,12 +78,12 @@ export function makeMotor(ride) {
   if (!V.buildPlayerVehicle) throw new Error('no player vehicles in vehicles.js');
   let P; try { P = V.buildPlayerVehicle(ride.kind); } catch (e) { if (!ride.kindElse) throw e; console.warn(ride.kind + ' not built (' + e.message + '), using ' + ride.kindElse); P = V.buildPlayerVehicle(ride.kindElse); }
   const M = materials();
-  const paint = M.paint.clone(); paint.color.setHex(ride.color); if (ride.kind === 'supercar') { paint.roughness = 0.22; paint.metalness = 0.55; paint.clearcoat = 1; paint.clearcoatRoughness = 0.04; paint.envMapIntensity = 1.9; } else if (ride.kind === 'cruiser') { paint.roughness = 0.28; paint.metalness = 0.3; }
+  const paint = M.paint.clone(); paint.color.setHex(ride.color === undefined ? 0xffffff : ride.color); if (ride.kind === 'supercar') { paint.roughness = 0.22; paint.metalness = 0.55; paint.clearcoat = 1; paint.clearcoatRoughness = 0.04; paint.envMapIntensity = 1.9; } else if (ride.kind === 'cruiser') { paint.roughness = 0.28; paint.metalness = 0.3; }
   const root = new THREE.Group(); root.name = ride.kind; const turn = new THREE.Group(); turn.rotation.y = Math.PI; root.add(turn); // vehicles.js faces +z with its left on +x
   // the body sits on its springs (it rolls and pitches a little about a point near axle height); the wheels stay on the road
-  const bodyG = new THREE.Group(); turn.add(bodyG); const dents = [], uDent = { value: Array.from({ length: OWN }, () => new THREE.Vector4()) };
+  let clearWas = false; const paints = [], bodyG = new THREE.Group(); turn.add(bodyG); const dents = [], uDent = { value: Array.from({ length: OWN }, () => new THREE.Vector4()), open: { value: 0 } };
   // the car's body can be dented (its wheels, drawn with the same materials, cannot: the body has a set of its own)
-  if (ride.kind === 'supercar') { const B = {}; for (const k of PARTS) if (M[k]) { B[k] = (k === 'paint' ? paint : M[k]).clone(); if (k !== 'paint') { B[k].onBeforeCompile = M[k].onBeforeCompile; B[k].customProgramCacheKey = M[k].customProgramCacheKey; B[k].userData = M[k].userData; } patchDents(B[k], k, uDent); } bodyG.add(partGroup(P.body, B.paint, B)); }
+  if (ride.car) { const B = {}; for (const k of PARTS) if (M[k]) { B[k] = (k === 'paint' ? paint : M[k]).clone(); if (k !== 'paint') { B[k].onBeforeCompile = M[k].onBeforeCompile; B[k].customProgramCacheKey = M[k].customProgramCacheKey; B[k].userData = M[k].userData; } patchDents(B[k], k, uDent); } paints.push(B.paint); bodyG.add(partGroup(P.body, B.paint, B)); }
   else bodyG.add(partGroup(P.body, paint));
   // a motorcycle's fork, bars, lamp and front mudguard turn together about the steering head, and carry the front wheel
   let fork = null;
@@ -75,10 +94,16 @@ export function makeMotor(ride) {
   if (P.steeringWheel) { const s = P.steeringWheel, g = new THREE.Group(); g.position.set(s.pivot[0], s.pivot[1], s.pivot[2]); const inner = partGroup(s.parts, paint); g.add(inner); bodyG.add(g); hand = { inner, axis: new THREE.Vector3(s.axis[0], s.axis[1], s.axis[2]).normalize() }; }
   const A = P.anchors || {}, at = (a) => (a ? [-a[0], a[1], -a[2]] : null); // into the cycle's frame: right, up, behind
   let zf = 0, zr = 0, nf = 0, nr = 0; for (const w of P.wheels) { if (w.steer) { zf += w.z; nf++; } else { zr += w.z; nr++; } } zf /= nf || 1; zr /= nr || 1;
-  const car = ride.kind === 'supercar', HC = car ? 0.32 : 0.3;
+  const car = !!ride.car, HC = car ? 0.32 : 0.3;
+  const show = () => { for (let i = 0; i < OWN; i++) uDent.value[i].fromArray(i * 4 < dents.length ? dents : [0, 0, 0, 0], i * 4 < dents.length ? i * 4 : 0); };
   const api = { root, turn, bodyG, wheels, hand, fork, anchors: A, length: P.length, width: P.width, height: P.height, wheelbase: zf - zr, rearB: -zr, seat: P.anchors && P.anchors.seat ? new THREE.Vector3(...P.anchors.seat) : null, eye: at(A.eye),
     // a blow at (right, ahead) of its middle, metres; depth: how far the metal is pushed in. mend(): as new
-    dents, hurt(right, ahead, depth, y = 0.5) { if (ride.kind !== 'supercar') return false; const ok = addDent(dents, OWN, -right, ahead, y, P.length / 2, P.width / 2, depth, 0.36); if (ok) for (let i = 0; i < OWN; i++) uDent.value[i].fromArray(i * 4 < dents.length ? dents : [0, 0, 0, 0], i * 4 < dents.length ? i * 4 : 0); return ok; },
+    dents, hurt(right, ahead, depth, y = 0.5) { if (!ride.car) return false; const ok = addDent(dents, OWN, -right, ahead, y, P.length / 2, P.width / 2, depth, 0.36); if (ok) show(); return ok; },
+    // the colour and the dents a vehicle of the street already had when it was taken
+    dress(col, list) { paint.color.set(col); for (const p of paints) p.color.set(col); dents.length = 0; dents.push(...list.slice(0, OWN * 4)); show(); },
+    color: () => paint.color.getHex(),
+    clear(on) { if (on === clearWas) return; clearWas = on; root.traverse((m) => { if (m.isMesh && m.userData.pane) m.visible = !on; }); }, // seen from the driver's seat: no tint on the glass
+    window(on) { uDent.open.value = on ? 1 : 0; }, // the driver's side window, down while a gun is out
     mend() { dents.length = 0; for (const v of uDent.value) v.set(0, 0, 0, 0); },
     // roll: metres travelled; delta: the front wheel's steering angle, radians, + to the right; pitch: + nose up; bodyRoll: + top to the right
     pose(roll, delta, pitch = 0, bodyRoll = 0) {

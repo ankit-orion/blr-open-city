@@ -15,6 +15,9 @@
   <canvas id="map" width="360" height="360" title="Open the map (T)"></canvas>
   <div id="speed"><span id="kmh">0</span><small>km/h</small></div>
   <div id="keys"><b>W</b> pedal <b>S</b> brake, hold to go back <b>A</b><b>D</b> steer <b>Shift</b> sprint <b>Space</b> bell <b>V</b> view <b>drag</b> look <b>M</b> sound</div>
+  <div id="aim" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><b id="aimHit"></b></div>
+  <div id="ammo" hidden></div>
+  <div id="getIn" hidden></div>
   <div id="sayNote" hidden></div>
   <div id="focusNote" hidden>The keyboard is not on the ride. Click the picture to keep riding.</div>
   <button id="viewBtn" type="button" title="Switch between the rider's eyes and the view from behind (V)">View</button>
@@ -22,6 +25,10 @@
   <div id="pad" hidden>
     <div id="steer" role="group" aria-label="Steer"><span class="l"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="r"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
     <button id="hornBtn" type="button" aria-label="Horn or bell">Horn</button>
+    <button id="offBtn" type="button">In / out</button>
+    <button id="gunBtn" type="button">Gun</button>
+    <button id="swapBtn" type="button">Swap</button>
+    <button id="fireBtn" type="button">Fire</button>
     <button id="brakeBtn" type="button" aria-label="Brake, hold to go back">Brake</button>
     <button id="goBtn" type="button" aria-label="Go">Go</button>
   </div>

@@ -1,7 +1,7 @@
 // Buttons on the screen for phones and tablets: steer under the left thumb, brake and go under the right, a horn above the
 // steering. They press the same keys a keyboard would (A D, S, W), so the ride itself is the same on every device. Holding the
 // brake at a standstill goes backwards, as S does. On the cycle, pedalling for a moment turns into a sprint (Shift on a keyboard).
-export function makeTouchPad({ bike }) {
+export function makeTouchPad({ bike, guns }) {
   const pad = document.getElementById('pad'); if (!pad) return null; pad.hidden = false; bike.pad = true;
   const $ = (id) => document.getElementById(id), steer = $('steer'), L = steer.querySelector('.l'), R = steer.querySelector('.r');
   const quiet = (el) => { el.addEventListener('contextmenu', (e) => e.preventDefault()); el.addEventListener('click', (e) => e.preventDefault()); };
@@ -14,6 +14,8 @@ export function makeTouchPad({ bike }) {
   hold($('goBtn'), () => { bike.keys.KeyW = true; clearTimeout(sprintT); sprintT = setTimeout(() => { if (bike.keys.KeyW) bike.keys.ShiftLeft = true; }, 1100); }, () => { clearTimeout(sprintT); bike.keys.KeyW = false; bike.keys.ShiftLeft = false; });
   hold($('brakeBtn'), () => { bike.keys.KeyS = true; }, () => { bike.keys.KeyS = false; });
   hold($('hornBtn'), () => { if (bike.enabled) bike.events.push('bell'); }, () => {});
+  if (guns && $('gunBtn')) { hold($('gunBtn'), () => { guns.draw(!guns.out); $('gunBtn').textContent = guns.out ? 'Put away' : 'Gun'; }, () => {}); hold($('fireBtn'), () => guns.trigger(true), () => guns.trigger(false)); hold($('swapBtn'), () => guns.swap(), () => {}); }
+  if ($('offBtn')) hold($('offBtn'), () => bike.change(), () => {});
   // steering: one bar, left half and right half; the thumb can slide from one to the other without lifting
   let sid = null; const set = (s) => { bike.keys.KeyA = s < 0; bike.keys.KeyD = s > 0; L.classList.toggle('on', s < 0); R.classList.toggle('on', s > 0); };
   const side = (e) => { const r = steer.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; };

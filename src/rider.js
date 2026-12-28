@@ -1,4 +1,5 @@
 import { THREE } from './core.js';
+import { handTurn, elbow, reachOut, gunAt } from './aimpose.js';
 
 // The rider on the player's cycle: a skinned body (public/rider, made by pipeline/people/cyclist.mjs) whose stored
 // poses are blended by crank angle and handlebar turn, so the feet stay on the pedals and the hands on the grips.
@@ -108,7 +109,7 @@ export async function loadRider(base = '/rider/') {
   // and 25 km out those are good to a few millimetres only: counted from the middle of the map the rider would tremble as it moves.
   { const ref = new THREE.Matrix4(), offM = new THREE.Matrix4(), ident = new THREE.Matrix4();
     for (const sm of [mesh, limbs]) { sm.bindMode = THREE.DetachedBindMode; sm.bindMatrixInverse.identity(); }
-    skeleton.update = function () { const bones = this.bones, inv = this.boneInverses, bm = this.boneMatrices; ref.copy(mesh.matrixWorld).invert();
+    skeleton.update = function () { const bones = this.bones, inv = this.boneInverses, bm = this.boneMatrices; ref.copy(mesh.matrixWorld).invert(); if (api.worn) { const w = api.worn, map = api.boneMap; ref.multiply(w.M); for (let i = 0; i < bones.length; i++) { const o = map[i] * 12, r = w.row; offM.set(r[o], r[o + 1], r[o + 2], r[o + 3], r[o + 4], r[o + 5], r[o + 6], r[o + 7], r[o + 8], r[o + 9], r[o + 10], r[o + 11], 0, 0, 0, 1).premultiply(ref); offM.toArray(bm, i * 16); } if (this.boneTexture !== null) this.boneTexture.needsUpdate = true; return; }
       for (let i = 0; i < bones.length; i++) { offM.multiplyMatrices(bones[i] ? bones[i].matrixWorld : ident, inv[i]).premultiply(ref); offM.toArray(bm, i * 16); }
       if (this.boneTexture !== null) this.boneTexture.needsUpdate = true; }; }
   const poses = arr('poses'), anim = meta.animated.map((i) => nodes[i]), na = anim.length, stride = na * 4 + 6, bip = nodes[0], NPH = meta.phases, NST = meta.steers;
@@ -117,11 +118,32 @@ export async function loadRider(base = '/rider/') {
   const neck = byName.get('Bip01_Neck'), legL = [byName.get('Bip01_L_Thigh'), byName.get('Bip01_L_Calf'), byName.get('Bip01_L_Foot')];
   const Qp = new THREE.Quaternion(), Qr = new THREE.Quaternion(), fV = new THREE.Vector3(), rV = new THREE.Vector3(), Gp = new THREE.Vector3(), Tg = new THREE.Vector3(), Kn = new THREE.Vector3(), Mt = new THREE.Matrix4(), Mc = new THREE.Matrix4(), Mfo = new THREE.Matrix4();
   const turnWorld = (bone, q) => { bone.parent.getWorldQuaternion(Qp); bone.quaternion.premultiply(Qp).premultiply(q).premultiply(Qp.invert()); }; // turn a bone by a rotation given in the world's frame
-  const api = { group, mesh, meta, helmet, eye: meta.eye, extras, // extras: add it beside `group` (it is in the bike's own frame)
+  const spine2 = byName.get('Bip01_Spine2'), invH = arms.map((u) => skeleton.boneInverses[skinBones.indexOf(u.hd)]), hold = [new THREE.Matrix4(), new THREE.Matrix4()], Ts = [new THREE.Vector3(), new THREE.Vector3()], Qi = new THREE.Quaternion(), Qh = new THREE.Quaternion(), Pv = new THREE.Vector3(); let armed = false;
+  // one arm holds a gun out along aim.dir (aim.k: how far each arm, left then right, has come up); the chest turns with it and the other hand stays on its grip
+  function aimArms(aim) { armed = true; group.parent.updateWorldMatrix(true, false); group.updateMatrixWorld(true); arms.forEach((u, i) => hold[i].copy(u.hd.matrixWorld));
+    turnWorld(spine2, Qr.setFromAxisAngle(UP, -aim.twist)); group.updateMatrixWorld(true);
+    arms.forEach((u, i) => { const e = aim.k[i], sd = i ? 1 : -1; S0.setFromMatrixPosition(u.ua.matrixWorld); E0.setFromMatrixPosition(u.fa.matrixWorld); W0.setFromMatrixPosition(u.hd.matrixWorld); Tg.setFromMatrixPosition(hold[i]);
+      pV.copy(E0).sub(x1.addVectors(S0, W0).multiplyScalar(0.5)).normalize(); Qh.identity();
+      if (e > 0) { reachOut(Pv, S0, aim.dir, sd, UP, meta.scale, aim.back); Tg.lerp(Pv, e); handTurn(Qh, tmpM.multiplyMatrices(hold[i], invH[i]), sd, aim.dir, UP); Qh.copy(Qi.identity().slerp(Qh, e)); x1.crossVectors(aim.dir, UP).normalize().multiplyScalar(sd * 0.55).addScaledVector(UP, -1); pV.lerp(x1, e).normalize(); }
+      elbow(E, S0, E0, W0, Tg, pV); basisOf(Mu, u.ua.matrixWorld, x0.subVectors(E0, S0).clone(), x1.subVectors(E, S0).clone(), 1, S0); basisOf(Mf, u.fa.matrixWorld, x0.subVectors(W0, E0).clone(), x1.subVectors(Tg, E).clone(), 1, E); Mh.copy(hold[i]).setPosition(0, 0, 0).premultiply(tmpM.makeRotationFromQuaternion(Qh)).setPosition(Tg);
+      u.ua.matrix.copy(tmpM.copy(u.ua.parent.matrixWorld).invert()).multiply(Mu); u.fa.matrix.copy(tmpM.copy(Mu).invert()).multiply(Mf); u.hd.matrix.copy(tmpM.copy(Mf).invert()).multiply(Mh);
+      u.ua.matrixAutoUpdate = u.fa.matrixAutoUpdate = u.hd.matrixAutoUpdate = false; u.ua.updateMatrixWorld(true); if (i === aim.hand) { x0.copy(aim.dir); if (e < 1) { x0.set(0, -0.75, 0).addScaledVector(aim.dir, 0.66).normalize().lerp(aim.dir, e).normalize(); } gunAt(aim.m, Tg, x0, UP, sd, meta.scale); aim.ok = true; } }); }
+  const JOINT = { Pelvis: 'root', Spine: 'Spine', Spine1: 'Spine1', Spine2: 'Spine2', Neck: 'Neck', Head: 'Head' }; for (const s of ['L', 'R']) for (const [a, b] of [['Clavicle', 'Clavicle'], ['UpperArm', 'Arm'], ['Forearm', 'Fore'], ['Hand', 'Hand'], ['Thigh', 'Thigh'], ['Calf', 'Calf'], ['Foot', 'Foot']]) JOINT[s + '_' + a] = s + b;
+  const hung = ['Bip01_Head', 'Bip01_L_Foot', 'Bip01_R_Foot'].map((n) => ({ b: byName.get(n), k: JOINT[n.slice(6)], bind: skeleton.boneInverses[skinBones.indexOf(byName.get(n))].clone().invert() }));
+  const api = { worn: null, boneMap: null,
+    // The cyclist off the cycle. row, av, M: a pose of the street's people (numbers per bone, whose skeleton it is, where they are): the two skeletons are
+    // the same, so the pose is put straight on this body; what has no bone there (toes, fingers) goes with the foot or the hand.
+    wear(row, av, M) { const j = av.skel.j; if (api.mapFor !== av) { api.mapFor = av; api.boneMap = skinBones.map((b) => { let n = b; while (n && n.isBone) { const k = JOINT[n.name.slice(6)]; if (k === 'root') return av.skel.root; if (k && j[k]) return j[k][0]; n = n.parent; } return av.skel.root; }); }
+      if (!api.worn) api.worn = { row: null, M: new THREE.Matrix4() }; api.worn.row = row; api.worn.M.copy(M); group.visible = true;
+      for (const h of hung) { const o = j[h.k][0] * 12; h.b.matrixWorldAutoUpdate = false; h.b.matrixWorld.set(row[o], row[o + 1], row[o + 2], row[o + 3], row[o + 4], row[o + 5], row[o + 6], row[o + 7], row[o + 8], row[o + 9], row[o + 10], row[o + 11], 0, 0, 0, 1).premultiply(M).multiply(h.bind); for (const c of h.b.children) if (!c.isBone) c.updateMatrixWorld(true); } },
+    // back on the cycle, in its own poses
+    unwear() { if (!api.worn) return; api.worn = null; for (const h of hung) h.b.matrixWorldAutoUpdate = true; group.visible = true; },
+    group, mesh, meta, helmet, eye: meta.eye, extras, // extras: add it beside `group` (it is in the bike's own frame)
     // crank: radians (0: right pedal at the top). steer: radians of bar turn. Blends the four stored poses around that point.
     // look: radians the head is turned to the right. level: radians the head is rolled back upright. foot: 0..1, how far the left foot is down on the road;
     // at: where the cycle stands and which way it faces [x, y, z, forward x, forward z], needed for the foot.
-    update({ crank = 0, steer = 0, look = 0, level = 0, foot = 0, at = null } = {}) {
+    update({ crank = 0, steer = 0, look = 0, level = 0, foot = 0, at = null, aim = null } = {}) {
+      if (armed) { armed = false; for (const u of arms) u.ua.matrixAutoUpdate = u.fa.matrixAutoUpdate = u.hd.matrixAutoUpdate = true; }
       for (const b of legL) b.matrixAutoUpdate = true;
       const fp = (((crank % TAU) + TAU) % TAU) / TAU * NPH, p0 = Math.floor(fp) % NPH, p1 = (p0 + 1) % NPH, tp = fp - Math.floor(fp);
       const fs = Math.min(NST - 1, Math.max(0, (steer / meta.steerMax * 0.5 + 0.5) * (NST - 1))), s0 = Math.min(NST - 2, Math.floor(fs)), s1 = s0 + 1, ts = fs - s0;
@@ -143,6 +165,7 @@ export async function loadRider(base = '/rider/') {
         x0.set(0, 1, 0).transformDirection(P.matrixWorld); Qp.setFromUnitVectors(x0, UP); Qr.identity().slerp(Qp, s); Mfo.copy(ft.matrixWorld).setPosition(0, 0, 0).premultiply(tmpM.makeRotationFromQuaternion(Qr)).setPosition(Tg); // the cycle's lean is taken out of the foot as it comes down
         th.matrix.copy(tmpM.copy(th.parent.matrixWorld).invert()).multiply(Mt); ca.matrix.copy(tmpM.copy(Mt).invert()).multiply(Mc); ft.matrix.copy(tmpM.copy(Mc).invert()).multiply(Mfo);
         for (const b of legL) b.matrixAutoUpdate = false; th.updateMatrixWorld(true); }
+      if (aim && headOn && group.parent) aimArms(aim);
       if (!headOn && group.parent) { // first-person: each arm keeps its hand where it is on the grip, but starts from a shoulder under the camera
         for (const u of arms) u.ua.matrixAutoUpdate = u.fa.matrixAutoUpdate = u.hd.matrixAutoUpdate = true;
         const P = group.parent; P.updateWorldMatrix(true, false); group.updateMatrixWorld(true); tmpI.copy(P.matrixWorld).invert();
