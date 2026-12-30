@@ -420,7 +420,7 @@ async function start({ scene, roads, city, uniforms, W }, riders) {
     return n;
   }
   // People somebody else moves (src/police.js): they are drawn, shot at and run over like the rest
-  const guests = []; const copAv = avs.find((a) => a.name === 'Male_Adult_14') || men[0]; /* a shirt tucked into khaki trousers */
+  const guests = []; const copAv = avs.find((a) => a.name === 'Male_Adult_14') || men[0]; /* a shirt tucked into khaki trousers */ riders.uniform = avs.indexOf(copAv);
   const officer = (id, sd) => { const av = copAv; return { id, cop: true, av, scale: sd > 0 ? 0.98 : 0.94, wide: sd > 0 ? 1 : 1.07, tint: -1, helm: 0, walk: av.walks[0], idle: av.clips.idle || av.idles[0], x: 0, z: 0, h: 0, yy: 0, hit: null, side: sd }; };
   const jRow = new Float32Array(1200), joint = (w, clip, t, name, out) => { const j = w.av.skel.j[name], f = crowd.frameOf(w.av, clip, t, jRow), o = j[0] * 12, g = (r) => (f[o + r * 4] * j[1] + f[o + r * 4 + 1] * j[2] + f[o + r * 4 + 2] * j[3] + f[o + r * 4 + 3]) * w.scale, X = g(0), Y = g(1), Z = g(2), s = Math.sin(w.h), k = Math.cos(w.h); return out.set(w.x + X * k + Z * s, w.yy + Y, w.z - X * s + Z * k); };
   // An explosion at (x, z), felt as far as r: thrown away from it, and near the middle nobody gets up again. Returns how many died.
