@@ -85,13 +85,13 @@ function build(lod = 0) {
   // the player's vehicles, put together from their pieces
   for (const kind of ['supercar', 'motorbike', 'cruiser', ...V.VEHICLE_KINDS.slice(10)]) {
     let P; try { P = V.buildPlayerVehicle(kind); } catch (e) { console.error('player ' + kind, e); continue; }
-    const obj = new THREE.Group(), id = kind + '_p';
+    const obj = new THREE.Group(), id = kind + '_p', own = kind === 'cruiser' ? V.knuckleMaterials(mats) : mats;
     const meshes = (parts, parent) => {
       for (const part of V.VEHICLE_PARTS) {
         const geo = parts && parts[part.name];
         if (!geo) continue;
-        let m = mats[part.name];
-        if (part.name === 'paint') { m = mats.paint.clone(); m.color.set(COLORS[kind]); }
+        let m = own[part.name];
+        if (part.name === 'paint' && own === mats) { m = mats.paint.clone(); m.color.set(COLORS[kind]); }
         const mesh = new THREE.Mesh(geo, m);
         mesh.castShadow = part.name !== 'glass'; mesh.receiveShadow = true;
         if (part.name === 'glass') mesh.renderOrder = 2;

@@ -102,18 +102,18 @@ export function makeMotor(ride) {
   if (ride.heli) return makeHeliMotor(materials(), PHONE, ride.kind);
   if (!V.buildPlayerVehicle) throw new Error('no player vehicles in vehicles.js');
   let P; try { P = V.buildPlayerVehicle(ride.kind); } catch (e) { if (!ride.kindElse) throw e; console.warn(ride.kind + ' not built (' + e.message + '), using ' + ride.kindElse); P = V.buildPlayerVehicle(ride.kindElse); }
-  const M = materials();
-  const paint = M.paint.clone(); paint.color.setHex(ride.color === undefined ? 0xffffff : ride.color); if (ride.kind === 'supercar') { paint.roughness = 0.22; paint.metalness = 0.55; paint.clearcoat = 1; paint.clearcoatRoughness = 0.04; paint.envMapIntensity = 1.9; } else if (ride.kind === 'wedge' || ride.kind === 'gt' || ride.kind === 'luxury' || ride.kind === 'sportbike') { paint.roughness = 0.26; paint.metalness = 0.35; paint.clearcoat = 1; paint.clearcoatRoughness = 0.05; paint.envMapIntensity = 1.5; } else if (ride.kind === 'cruiser') { paint.roughness = 0.28; paint.metalness = 0.3; }
+  const own = ride.kind === 'cruiser' && P.kind === 'cruiser', M = own ? V.knuckleMaterials(materials()) : materials(); if (own) V.reflects(M.paint, M.trim, M.glass);
+  const paint = own ? M.paint : M.paint.clone(); if (!own) paint.color.setHex(ride.color === undefined ? 0xffffff : ride.color); if (ride.kind === 'supercar') { paint.roughness = 0.22; paint.metalness = 0.55; paint.clearcoat = 1; paint.clearcoatRoughness = 0.04; paint.envMapIntensity = 1.9; } else if (ride.kind === 'wedge' || ride.kind === 'gt' || ride.kind === 'luxury' || ride.kind === 'sportbike') { paint.roughness = 0.26; paint.metalness = 0.35; paint.clearcoat = 1; paint.clearcoatRoughness = 0.05; paint.envMapIntensity = 1.5; }
   const root = new THREE.Group(); root.name = ride.kind; const turn = new THREE.Group(); turn.rotation.y = Math.PI; root.add(turn); // vehicles.js faces +z with its left on +x
   // the body sits on its springs (it rolls and pitches a little about a point near axle height); the wheels stay on the road
   let clearWas = false; const paints = [], bodyG = new THREE.Group(); turn.add(bodyG); const dents = [], uDent = { value: Array.from({ length: OWN }, () => new THREE.Vector4()), open: { value: 0 } };
   // the car's body can be dented (its wheels, drawn with the same materials, cannot: the body has a set of its own)
   if (ride.car) { const B = {}; for (const k of PARTS) if (M[k]) { B[k] = (k === 'paint' ? paint : M[k]).clone(); if (k !== 'paint') { B[k].onBeforeCompile = M[k].onBeforeCompile; B[k].customProgramCacheKey = M[k].customProgramCacheKey; B[k].userData = M[k].userData; } patchDents(B[k], k, uDent); } paints.push(B.paint); bodyG.add(partGroup(P.body, B.paint, B)); }
-  else bodyG.add(partGroup(P.body, paint));
+  else bodyG.add(partGroup(P.body, paint, M));
   // a motorcycle's fork, bars, lamp and front mudguard turn together about the steering head, and carry the front wheel
   let fork = null;
-  if (P.fork) { const f = P.fork, g = new THREE.Group(); g.position.set(f.pivot[0], f.pivot[1], f.pivot[2]); const inner = new THREE.Group(); inner.add(partGroup(f.parts, paint)); g.add(inner); bodyG.add(g); fork = { inner, pivot: f.pivot, axis: new THREE.Vector3(f.axis[0], f.axis[1], f.axis[2]).normalize() }; }
-  const wheels = P.wheels.map((w) => { const pivot = new THREE.Group(); const spin = partGroup(w.parts, paint); pivot.add(spin); if (w.hub) pivot.add(partGroup(w.hub, paint)); /* the brake caliper turns with the steering but does not spin */
+  if (P.fork) { const f = P.fork, g = new THREE.Group(); g.position.set(f.pivot[0], f.pivot[1], f.pivot[2]); const inner = new THREE.Group(); inner.add(partGroup(f.parts, paint, M)); g.add(inner); bodyG.add(g); fork = { inner, pivot: f.pivot, axis: new THREE.Vector3(f.axis[0], f.axis[1], f.axis[2]).normalize() }; }
+  const wheels = P.wheels.map((w) => { const pivot = new THREE.Group(); const spin = partGroup(w.parts, paint, M); pivot.add(spin); if (w.hub) pivot.add(partGroup(w.hub, paint)); /* the brake caliper turns with the steering but does not spin */
     if (fork && w.steer) { pivot.position.set(w.x - fork.pivot[0], w.y - fork.pivot[1], w.z - fork.pivot[2]); fork.inner.add(pivot); } else { pivot.position.set(w.x, w.y, w.z); turn.add(pivot); } return { pivot, spin, radius: w.radius, steer: !!w.steer, z: w.z }; });
   let hand = null;
   if (P.steeringWheel) { const s = P.steeringWheel, g = new THREE.Group(); g.position.set(s.pivot[0], s.pivot[1], s.pivot[2]); const inner = partGroup(s.parts, paint); g.add(inner); bodyG.add(g); hand = { inner, axis: new THREE.Vector3(s.axis[0], s.axis[1], s.axis[2]).normalize() }; }

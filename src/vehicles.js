@@ -29,6 +29,8 @@
 
 import * as THREE from 'three';
 import { moreVehicles } from './vehicles_more.js';
+import { knuckleBuilder } from './knuckle.js';
+export { knuckleMaterials } from './knuckle.js';
 
 export const VEHICLE_KINDS = ['hatch', 'sedan', 'suv', 'auto', 'bus', 'scooter', 'motorbike', 'tempo', 'supercar', 'cruiser',
   'wedge', 'gt', 'crossover', 'classic', 'mpv', 'luxury', 'police', 'sportbike', 'commuter', 'escooter']; // from the eleventh on: built in vehicles_more.js
@@ -181,7 +183,7 @@ function ell(u, p) {
 
 const mk = (a, b, c, t) => ({ a, b, c, t });
 const flip = (tris) => { for (const t of tris) { const b = t.b; t.b = t.c; t.c = b; } return tris; };
-const xf = (tris, f) => tris.map((t) => mk(f(t.a), f(t.b), f(t.c), t.t));
+const xf = (tris, f) => tris.map((t) => { const q = mk(f(t.a), f(t.b), f(t.c), t.t); if (t.o) q.o = t.o; return q; }); // t.o: shading worked out beforehand (knuckle.js)
 const move = (tris, dx, dy, dz) => xf(tris, (p) => [p[0] + dx, p[1] + dy, p[2] + dz]);
 const mirrorX = (tris) => flip(xf(tris, (p) => [-p[0], p[1], p[2]]));
 // rotate about an axis ('x' | 'y' | 'z') through pivot
@@ -331,8 +333,11 @@ function finish(S, kindName, fixedDz) {
     pos.push(new Float32Array(count[m] * 9)); nor.push(new Float32Array(count[m] * 9));
     col.push(m === M_PAINT || m === M_GLASS ? null : new Float32Array(count[m] * 9));
   }
-  const put = (m, a, b, c, N, no, rgb, k) => {
-    const o = fill[m] * 9, P = pos[m], Q = nor[m];
+  const finA = []; // the player's motorbike: each corner's own finish and shading (see knuckle.js)
+  if (!LOD && kindName === 'cruiser') for (const m of [M_PAINT, M_TRIM]) finA[m] = new Float32Array(count[m] * 12);
+  const put = (m, a, b, c, N, no, rgb, k, fi, open) => {
+    const o = fill[m] * 9, P = pos[m], Q = nor[m], E = finA[m];
+    if (E) for (let j = 0, e = fill[m] * 12; j < 3; j++, e += 4) { E[e] = fi ? fi[0] : 0.5; E[e + 1] = fi ? fi[1] : 0; E[e + 2] = fi ? fi[2] : 0; E[e + 3] = open ? open[j] : 1; }
     P[o] = a[0]; P[o + 1] = a[1]; P[o + 2] = a[2] + dz; P[o + 3] = b[0]; P[o + 4] = b[1]; P[o + 5] = b[2] + dz; P[o + 6] = c[0]; P[o + 7] = c[1]; P[o + 8] = c[2] + dz;
     for (let j = 0; j < 9; j++) Q[o + j] = N[no + j];
     const cc = col[m];
@@ -344,7 +349,7 @@ function finish(S, kindName, fixedDz) {
     for (let i = 0; i < tris.length; i++) {
       const t = tris[i], m0 = t.t[0], m = remap[m0];
       // folded chrome is drawn as a mid grey: without a mirror finish the bright value reads as white paint
-      put(m, t.a, t.b, t.c, N, i * 9, t.t[1], m0 === M_CHROME && m === M_TRIM ? 0.6 : 1);
+      put(m, t.a, t.b, t.c, N, i * 9, t.t[1], m0 === M_CHROME && m === M_TRIM ? 0.6 : 1, t.t[2], t.o);
     }
   }
   // plates
@@ -370,6 +375,7 @@ function finish(S, kindName, fixedDz) {
     g.setAttribute('position', new THREE.BufferAttribute(pos[m], 3));
     g.setAttribute('normal', new THREE.BufferAttribute(nor[m], 3));
     if (col[m]) g.setAttribute('color', new THREE.BufferAttribute(col[m], 3));
+    if (finA[m]) g.setAttribute('fin', new THREE.BufferAttribute(finA[m], 4));
     g.computeBoundingBox();
     g.computeBoundingSphere();
     return g;
@@ -2079,10 +2085,6 @@ function buildMotorbike(S) {
 // Everything that turns with the handlebars (fork legs, springs, bars, lamps, front mudguard) goes to
 // forkSoup: a soup of its own while buildPlayerVehicle runs (SPLIT.fork), the one soup otherwise.
 const forkSoup = (S, pivot, axis) => { if (!SPLIT) return S; SPLIT.fork = { S: new Soup(), pivot, axis }; return SPLIT.fork.S; };
-const CR = {
-  alu: trim(0.50, 0.50, 0.51), fin: trim(0.022, 0.022, 0.024), frame: trim(0.007, 0.007, 0.008), leather: trim(0.020, 0.018, 0.017),
-  red: trim(0.42, 0.012, 0.010), dial: trim(0.62, 0.58, 0.46), chain: trim(0.16, 0.16, 0.17), spring: metal(0.50),
-};
 // solid of revolution about any axis through c: profile [[radius, distance along the axis], ...]
 function turned(c, ax, profile, n, tagFn, capA = null, capB = null) {
   const up = Math.abs(ax[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], u = norm(cross(up, ax)), v = cross(ax, u);
@@ -2127,283 +2129,6 @@ function valance(cy, cz, a0, a1, nSeg, f, tagOut, tagIn, trimTag) {
   const out = loft(rings, { tag: (s, i) => (i <= 10 || i === 21 ? tagOut : tagIn), capA: tagOut, capB: tagOut, stripCaps: true });
   if (trimTag && !LOD) for (const ln of lines) out.push(...pipe(ln, 0.0035, 4, trimTag));
   return out;
-}
-// Wire wheel on the centre line: balloon tyre with block tread, bright rim, forty laced spokes, hub with a brake drum on the left.
-function wireWheel(S, z, r, w, st = {}) {
-  const W = wheelSoup(S, 0, r, z), o2 = w / 2, rimR = st.rimR || 0.215;
-  S.wheels.push({ x: 0, y: r, z, radius: r, width: w });
-  if (LOD) {
-    const P = [[rimR, -o2 * 0.8], [r - 0.02, -o2], [r, -o2 * 0.4], [r, o2 * 0.4], [r - 0.02, o2], [rimR, o2 * 0.8]];
-    W.add(lathe(P, 0, r, z, 1, 12, () => T.tyre, true), 50);
-    W.add(lathe([[0, 0.02], [rimR, 0.014], [rimR, -0.014], [0, -0.02]], 0, r, z, 1, 12, (p) => (p === 1 ? null : C.alloy)), 30);
-    return;
-  }
-  const at = (rho, ph, a) => [a, r + rho * Math.sin(ph), z + rho * Math.cos(ph)];
-  // tyre section from bead to bead: [radius, across / half width, 1 where the tread blocks stand]
-  const half = [[rimR + 0.002, 0.80], [rimR + 0.022, 0.93], [rimR + 0.05, 1.0], [r - 0.05, 0.985], [r - 0.031, 0.885, 1], [r - 0.016, 0.71, 1], [r - 0.0065, 0.50, 1], [r - 0.0125, 0.455], [r - 0.011, 0.30], [r - 0.002, 0.255], [r, 0.09]];
-  const sec = [...half.map(([q, a, b]) => [q, -a * o2, b]), ...half.slice().reverse().map(([q, a, b]) => [q, a * o2, b])], nS = sec.length;
-  const nB = 46, rings = [];
-  for (let j = 0; j < nB; j++) for (const e of [0.06, 0.94]) {
-    const ph = (2 * Math.PI * (j + e)) / nB;
-    rings.push(sec.map(([q, a, b]) => at(q - (b && (j & 1) ? 0.006 : 0), ph, a)));
-  }
-  W.add(loft(rings, { closed: true, tag: (s, i) => (i === nS - 1 ? null : i < 3 || i >= nS - 4 ? T.tyreWall : T.tyre) }), 32);
-  // rim
-  const R = [[rimR + 0.011, -0.0575], [rimR + 0.002, -0.06], [rimR - 0.012, -0.05], [rimR - 0.021, -0.022], [rimR - 0.021, 0.022], [rimR - 0.012, 0.05], [rimR + 0.002, 0.06], [rimR + 0.011, 0.0575]];
-  W.add(lathe(R, 0, r, z, 1, 48, (p) => (p === 7 ? null : C.chrome), true), 40);
-  // hub: barrel, spoke flange on the right, brake drum on the left (its edge carries the left spokes)
-  const dR = st.drum || 0.085;
-  const H = [[0, -0.066], [0.016, -0.066], [0.019, -0.052], [0.05, -0.049], [0.05, -0.043], [0.03, -0.038], [0.028, 0.022], [dR - 0.012, 0.027], [dR, 0.034], [dR, 0.066], [dR - 0.012, 0.072], [0.032, 0.074], [0.016, 0.08], [0, 0.08]];
-  W.add(lathe(H, 0, r, z, 1, 28, (p) => (p >= 7 && p <= 10 ? T.gloss : C.steel)), 40);
-  // spokes: twenty a side, alternately leading and trailing, each to its own hole in the rim
-  const nsp = 20, cr = 3 * ((2 * Math.PI) / nsp), rr = rimR - 0.019, sp = [];
-  for (const sd of [1, -1]) {
-    const hubR = sd > 0 ? dR - 0.003 : 0.047, hubA = sd > 0 ? 0.031 : -0.046, off = sd > 0 ? 0 : Math.PI / nsp;
-    for (let j = 0; j < nsp; j++) {
-      const h = (2 * Math.PI * j) / nsp + off, q = h + (j & 1 ? -cr : cr);
-      sp.push(...tube(at(hubR, h, hubA + (j & 1 ? 0.004 : -0.004)), at(rr, q, sd * 0.012), 0.003, 0.003, 5, C.chrome, { caps: false }));
-    }
-  }
-  W.add(sp, 70);
-  if (st.sprocket) {
-    const nt = 42, ring = (a) => { const o = []; for (let k = 0; k < nt * 2; k++) o.push(at(st.sprocket - (k & 1 ? 0.009 : 0), (Math.PI * k) / nt, a)); return o; };
-    W.add(loft([ring(0.0755), ring(0.0805)], { def: C.steel, capA: C.steel, capB: C.steel }), 30);
-  }
-}
-
-function buildCruiser(S) {
-  const r = 0.33, zF = 0.75, zR = -0.755, tw = 0.14;
-  // steering: the head is at PV, raked 26 degrees. Fork coordinates: fk(x, up along the steering axis, ahead of it).
-  const rake = 26 * RAD, PV = [0, 0.88, 0.40], AX = [0, Math.cos(rake), -Math.sin(rake)], FW = [0, Math.sin(rake), Math.cos(rake)];
-  const fk = (x, s, t) => [x, PV[1] + s * AX[1] + t * FW[1], PV[2] + s * AX[2] + t * FW[2]];
-  const sA = dot([0, r - PV[1], zF - PV[2]], AX), tA = dot([0, r - PV[1], zF - PV[2]], FW); // the front axle in fork coordinates
-  wireWheel(S, zF, r, tw, { drum: 0.082 });
-  wireWheel(S, zR, r, tw, { drum: 0.095, sprocket: 0.108 });
-  const F = forkSoup(S, PV.slice(), AX.slice());
-  const n8 = sg(8, 4), n12 = sg(12, 6);
-
-  // ------------------------------------------------ springer fork (turns with the bars)
-  const tR = 0.008, tS = 0.058, tC = 0.07;
-  for (const sd of [1, -1]) {
-    // rigid leg behind, spring leg ahead of it, the rocker between their feet carrying the axle
-    F.add(pipe([fk(sd * 0.086, 0.09, tR), fk(sd * 0.09, -0.12, tR), fk(sd * 0.113, -0.30, tR), fk(sd * 0.117, sA - 0.012, tR + 0.004)], [0.0145, 0.0145, 0.013, 0.011], n8, CR.frame), 50);
-    F.add(pipe([fk(sd * 0.117, sA - 0.006, tS - 0.006), fk(sd * 0.113, -0.28, tS), fk(sd * 0.10, -0.20, tS + 0.004)], [0.0095, 0.0105, 0.0105], n8, CR.frame), 50);
-    F.add(pipe([fk(sd * 0.133, sA - 0.012, tR + 0.004), fk(sd * 0.133, sA - 0.005, tS - 0.006), fk(sd * 0.133, sA, tA)], [0.012, 0.011, 0.013], sg(6, 4), CR.frame), 50);
-    if (!LOD) for (const [s, t, q] of [[sA - 0.012, tR + 0.004, 0.009], [sA - 0.005, tS - 0.006, 0.008], [sA, tA, 0.012]]) F.add(tube(fk(sd * 0.139, s, t), fk(sd * 0.151, s, t), q, q * 0.8, 6, C.chrome), 40);
-    // spring rod with its long spring above the lower bracket and the short one below it, bright cap on top
-    F.add(tube(fk(sd * 0.04, -0.20, tC), fk(sd * 0.04, 0.15, tC), 0.007, 0.007, sg(6, 4), C.steel, { caps: false }), 50);
-    F.add(coil(fk(sd * 0.04, -0.092, tC), fk(sd * 0.04, 0.135, tC), 0.0235, 0.0055, 10, CR.spring), 60);
-    F.add(coil(fk(sd * 0.04, -0.192, tC), fk(sd * 0.04, -0.122, tC), 0.02, 0.005, 4, CR.spring), 60);
-    F.add(turned(fk(sd * 0.04, 0.133, tC), AX, [[0.029, 0], [0.029, 0.01], [0.018, 0.02], [0.009, 0.04], [0.004, 0.047]], sg(10, 5), () => C.chrome, C.chrome, C.chrome), 50);
-  }
-  F.add(tube(fk(-0.104, -0.20, tS + 0.004), fk(0.104, -0.20, tS + 0.004), 0.013, 0.013, n8, CR.frame), 50); // bridge of the spring fork
-  { const a = fk(0, 0.085, 0.034), b = fk(0, -0.115, 0.034); // top and bottom brackets either end of the steering head
-    F.add(rbox(a[0], a[1], a[2], 0.212, 0.024, 0.122, CR.frame, { rx: -rake, r: 0.03, bev: 0.007 }), 50);
-    F.add(rbox(b[0], b[1], b[2], 0.212, 0.026, 0.122, CR.frame, { rx: -rake, r: 0.03, bev: 0.007 }), 50);
-    if (!LOD) F.add(turned(fk(0, 0.096, 0), AX, [[0.02, 0], [0.02, 0.012], [0.012, 0.02]], 6, () => C.chrome, null, C.chrome), 40); }
-  F.add(tube([-0.137, r, zF], [0.137, r, zF], 0.0085, 0.0085, 6, C.steel), 40); // axle
-  // handlebars: wide, pulled back to the rider; grips, levers
-  const hb = [[0.07, 0.993, 0.345], [0.19, 1.045, 0.325], [0.275, 1.045, 0.24], [0.40, 1.008, 0.09]];
-  const hbAll = [...hb.slice().reverse().map((p) => [-p[0], p[1], p[2]]), ...hb];
-  F.add(pipe(bend(hbAll, 0.06, 3), 0.0125, n8, C.chrome), 55);
-  const g0 = lerp3(hb[2], hb[3], 0.37), g1 = hb[3], gd = norm(sub(g1, g0));
-  for (const sd of [1, -1]) {
-    const mx = (p) => [sd * p[0], p[1], p[2]];
-    F.add(tube(fk(sd * 0.05, 0.09, 0), fk(sd * 0.05, 0.128, 0), 0.013, 0.013, sg(6, 4), CR.frame), 50); // riser
-    F.add(tube(mx(g0), mx(add3(g1, mul(gd, 0.004))), 0.0175, 0.0175, sg(10, 5), T.rubber), 50);
-    if (!LOD) {
-      F.add(tube(mx(add3(g0, mul(gd, -0.004))), mx(add3(g0, mul(gd, 0.006))), 0.021, 0.021, 10, T.rubber), 40);
-      F.add(tube(mx(add3(g1, mul(gd, -0.004))), mx(add3(g1, mul(gd, 0.006))), 0.021, 0.019, 10, T.rubber), 40);
-      const l0 = add3(g0, [-0.03, 0.004, 0.016]);
-      F.add(tube(mx(add3(g0, mul(gd, -0.03))), mx(l0), 0.008, 0.007, 5, C.steel), 40);
-      F.add(pipe([mx(l0), mx(add3(g0, [0.0, -0.002, 0.045])), mx(add3(g1, [-0.005, -0.006, 0.05]))], [0.006, 0.0055, 0.0045], 5, C.chrome), 50);
-    }
-  }
-  if (!LOD) F.add(pipe(bend([[0.30, 1.03, 0.225], [0.25, 0.99, 0.37], [0.12, 0.86, 0.46], fk(0.135, -0.30, tR - 0.03), fk(0.135, sA + 0.11, tR - 0.02), [0.10, r + 0.065, zF - 0.02]], 0.05, 2), 0.0042, 4, T.black), 50);
-  // headlamp: round bucket, bright rim, domed lens; its bracket; the horn under it
-  { const c = [0, 0.995, 0.64];
-    const P = [[0.012, -0.14], [0.042, -0.128], [0.068, -0.10], [0.084, -0.06], [0.0895, -0.022], [0.09, -0.006], [0.0945, -0.004], [0.0955, 0.004], [0.09, 0.011], [0.084, 0.010], [0.062, 0.017], [0.032, 0.022], [0, 0.0235]];
-    F.add(turned(c, [0, 0, 1], P, sg(32, 10), (s) => (s < 5 ? PAINT : s < 9 ? C.chrome : s === 9 ? L.headDim : L.head), PAINT, null), 40);
-    F.add(pipe([fk(0, 0.09, 0.075), [0, 0.98, 0.49], [0, 0.985, 0.52]], 0.012, sg(6, 4), CR.frame), 50);
-    const h = [0, 0.80, 0.625];
-    F.add(turned(h, [0, 0, 1], [[0.018, -0.055], [0.04, -0.045], [0.051, -0.018], [0.053, 0.0], [0.047, 0.006], [0.03, 0.011], [0.013, 0.013], [0, 0.0135]], sg(16, 8), (s) => (s < 2 ? CR.frame : s < 4 ? C.chrome : s === 6 ? C.chrome : T.grille), CR.frame, null), 40);
-    if (!LOD) for (let k = 0; k < 8; k++) { const a = (Math.PI * 2 * k) / 8; F.add(tube([h[0] + 0.013 * Math.cos(a), h[1] + 0.013 * Math.sin(a), h[2] + 0.0125], [h[0] + 0.046 * Math.cos(a), h[1] + 0.046 * Math.sin(a), h[2] + 0.0065], 0.0028, 0.0028, 4, C.chrome, { caps: false }), 40); }
-    F.add(pipe([fk(0, -0.20, tS + 0.004), [0, 0.775, 0.575]], 0.008, sg(5, 4), CR.frame), 50); }
-  // front mudguard: deep valance, flared lip, bright ornament on top, stays to the fork
-  const fFr = (a) => [0.395 + (a < 75 ? 0.02 * sq((75 - a) / 37) : 0), 0.095 - (a < 62 ? 0.02 * sq((62 - a) / 20) : 0), key([[38, 0.055], [62, 0.105], [88, 0.155], [155, 0.155], [182, 0.13], [198, 0.09]], a)];
-  F.add(valance(r, zF, 38, 198, sg(34, 10), fFr, PAINT, T.black, C.chrome), 40);
-  if (!LOD) {
-    const a = 72 * RAD, q = 0.397, c = [0, r + q * Math.sin(a), zF + q * Math.cos(a)];
-    const Or = [[-0.085, 0.0, 0.012, 0.007], [-0.05, -0.004, 0.028, 0.02], [0.0, -0.006, 0.04, 0.027], [0.045, -0.004, 0.036, 0.023], [0.072, 0.0, 0.02, 0.01]];
-    F.add(rot(move(blobZ(Or, 10, 2.2, C.chrome, { sub: 2, domeA: 0.008, domeB: 0.012 }), c[0], c[1], c[2]), 'x', 18 * RAD, c), 50);
-    F.add(rot(rbox(c[0], c[1] + 0.016, c[2] + 0.078, 0.03, 0.008, 0.022, L.headDim, { rx: Math.PI / 2, r: 0.008, bev: 0.003 }), 'x', 18 * RAD, c), 50);
-    for (const sd of [1, -1]) for (const ad of [190, 52]) {
-      const aa = ad * RAD, qq = fFr(ad)[0] - fFr(ad)[2] + 0.02;
-      F.add(tube(fk(sd * 0.117, sA + 0.035, tR + 0.004), [sd * 0.098, r + qq * Math.sin(aa), zF + qq * Math.cos(aa)], 0.0045, 0.0045, 4, CR.frame, { caps: false }), 40);
-    }
-  }
-
-  // ------------------------------------------------ frame: steering head, backbone, twin down tubes into a cradle, rigid rear triangle
-  S.add(tube(fk(0, -0.10, 0), fk(0, 0.072, 0), 0.03, 0.03, n12, CR.frame), 50);
-  S.add(pipe([fk(0, 0.03, -0.02), [0, 0.745, 0.10], [0, 0.64, -0.165]], 0.02, n8, CR.frame, { caps: false }), 50);
-  S.add(tube([0, 0.645, -0.165], [0, 0.135, -0.095], 0.018, 0.018, n8, CR.frame), 50);
-  S.add(tube([-0.116, 0.625, -0.165], [0.116, 0.625, -0.165], 0.016, 0.016, n8, CR.frame), 50);
-  for (const z of [0.17, -0.33]) S.add(tube([-0.095, 0.135, z], [0.095, 0.135, z], 0.014, 0.014, sg(6, 4), CR.frame, { caps: false }), 50);
-  for (const sd of [1, -1]) {
-    S.add(pipe(bend([fk(sd * 0.028, -0.085, -0.012), [sd * 0.092, 0.165, 0.245], [sd * 0.095, 0.135, 0.17], [sd * 0.095, 0.135, -0.33], [sd * 0.126, r, zR]], 0.06, 3), 0.017, n8, CR.frame), 50);
-    S.add(tube([sd * 0.113, 0.625, -0.165], [sd * 0.126, r, zR], 0.0145, 0.0145, n8, CR.frame), 50);
-    S.add(rbox(sd * 0.126, r, zR + 0.005, 0.012, 0.08, 0.12, CR.frame, { r: 0.035, bev: 0.004 }), 50);
-    if (!LOD) S.add(tube([sd * 0.132, r, zR], [sd * 0.16, r, zR], 0.014, 0.011, 6, C.chrome), 40);
-  }
-  S.add(tube([-0.138, r, zR], [0.138, r, zR], 0.009, 0.009, 6, C.steel, { caps: false }), 40);
-
-  // ------------------------------------------------ tank: two teardrop halves, dash panel with the speedometer between them
-  const TK = [[-0.18, 0.63, 0.662, 0.028], [-0.10, 0.615, 0.703, 0.064], [0.0, 0.606, 0.75, 0.086], [0.12, 0.603, 0.793, 0.095], [0.23, 0.607, 0.822, 0.096], [0.30, 0.625, 0.828, 0.083], [0.346, 0.66, 0.808, 0.052]];
-  const tkX = 0.082, tkP = 2.4, tkK = (j) => TK.map((k) => [k[0], k[j]]), tkB = tkK(1), tkT = tkK(2), tkW = tkK(3);
-  for (const sd of [1, -1]) S.add(blobZ(TK, sg(18, 8), tkP, PAINT, { sub: 3, cx: sd * tkX, domeA: 0.025, domeB: 0.028 }), 55);
-  const tkSide = (z, y) => { const yb = skey(tkB, z), yt = skey(tkT, z), v = clamp((y - (yb + yt) / 2) / ((yt - yb) / 2), -0.98, 0.98); return tkX + skey(tkW, z) * Math.pow(1 - Math.pow(Math.abs(v), tkP), 1 / tkP); };
-  const tkTop = (z) => skey(tkT, z);
-  S.add(blobZ([-0.04, 0.05, 0.15, 0.24, 0.30, 0.335].map((z, i) => [z, tkTop(z) - 0.055, tkTop(z) + [0.008, 0.016, 0.02, 0.021, 0.016, 0.006][i], [0.022, 0.044, 0.056, 0.057, 0.042, 0.02][i]]), sg(12, 6), 2.6, T.gloss, { sub: 2, domeA: 0.01, domeB: 0.012 }), 50);
-  if (!LOD) {
-    // speedometer (plain face), switch, two warning lamps, filler caps
-    const z0 = 0.225, n = norm([0, 1, -0.2]), c = [0, tkTop(z0) + 0.019, z0];
-    S.add(turned(c, n, [[0.049, -0.006], [0.049, 0.007], [0.043, 0.010], [0.043, 0.005], [0, 0.005]], 24, (s) => (s < 3 ? C.chrome : CR.dial), null, null), 40);
-    S.add(box(0.012, c[1] + 0.0075, z0 + 0.014, 0.0035, 0.002, 0.05, CR.red, { rx: -0.2 }), 30);
-    S.add(turned(add3(c, mul(n, 0.005)), n, [[0.006, 0], [0.006, 0.004]], 8, () => T.gloss, null, T.gloss), 40);
-    S.add(turned([0, tkTop(0.12) + 0.016, 0.12], n, [[0.013, 0], [0.013, 0.012], [0.008, 0.016]], 10, () => C.chrome, null, C.chrome), 40);
-    for (const sd of [1, -1]) {
-      S.add(turned([sd * 0.024, tkTop(0.165) + 0.017, 0.165], n, [[0.008, 0], [0.008, 0.005], [0.004, 0.008]], 8, () => (sd > 0 ? lamp(0.03, 0.30, 0.06) : L.tailDark), null, L.housing), 40);
-      S.add(turned([sd * 0.092, tkTop(0.262) - 0.004, 0.262], [0, 1, 0], [[0.031, 0], [0.031, 0.011], [0.024, 0.018], [0, 0.02]], 14, () => C.chrome, null, null), 45);
-    }
-  }
-  // bright strip with a red ball at its front on each side of the tank (no lettering)
-  if (!LOD) for (const sd of [1, -1]) {
-    const yb = 0.688, rings = [];
-    for (let k = 0; k <= 5; k++) { const z = 0.045 + (0.16 * k) / 5, x = tkSide(z, yb), h = 0.008 + (0.005 * k) / 5; rings.push([[sd * (x - 0.003), yb - h, z], [sd * (x + 0.005), yb - h * 0.7, z], [sd * (x + 0.005), yb + h * 0.7, z], [sd * (x - 0.003), yb + h, z]]); }
-    S.add(loft(rings, { def: C.chrome, capA: C.chrome, capB: C.chrome }), 40);
-    S.add(ball([sd * (tkSide(0.228, yb) + 0.003), yb, 0.228], 0.022, 14, CR.red), 70);
-  }
-
-  // ------------------------------------------------ solo saddle on its post and springs
-  const SE = [[-0.47, 0.712, 0.758, 0.14], [-0.435, 0.694, 0.762, 0.185], [-0.36, 0.682, 0.746, 0.195], [-0.28, 0.678, 0.737, 0.165], [-0.20, 0.674, 0.728, 0.105], [-0.14, 0.668, 0.712, 0.052]];
-  S.add(blobZ(SE, sg(18, 8), 3.0, CR.leather, { sub: 3, domeA: 0.02, domeB: 0.02 }), 50);
-  S.add(tube([0, 0.69, -0.215], [0, 0.64, -0.17], 0.012, 0.012, sg(6, 4), C.steel), 50);
-  if (!LOD) {
-    S.add(tube([0, 0.68, -0.15], [0, 0.65, -0.13], 0.009, 0.009, 5, CR.frame), 50);
-    S.add(tube([-0.145, 0.596, -0.41], [0.145, 0.596, -0.41], 0.008, 0.008, 5, CR.frame), 50);
-    for (const sd of [1, -1]) {
-      S.add(coil([sd * 0.125, 0.69, -0.415], [sd * 0.125, 0.60, -0.41], 0.022, 0.0042, 6, CR.spring), 60);
-      S.add(tube([sd * 0.135, 0.596, -0.41], [sd * 0.119, 0.505, -0.41], 0.007, 0.007, 5, CR.frame, { caps: false }), 50);
-    }
-  }
-  // under the saddle: black oil tank (seen from the right), bright battery box on the left
-  S.add(rbox(0, 0.465, -0.30, 0.20, 0.23, 0.19, T.gloss, { r: 0.045, bev: 0.02 }), 50);
-  S.add(rbox(0.056, 0.462, -0.30, 0.098, 0.20, 0.168, C.alloy, { r: 0.03, bev: 0.014 }), 50);
-  if (!LOD) S.add(turned([0.05, 0.58, -0.30], [0, 1, 0], [[0.02, 0], [0.02, 0.012], [0.013, 0.016]], 8, () => C.chrome, null, C.chrome), 40);
-
-  // ------------------------------------------------ engine: 45-degree V-twin, gearbox behind it
-  const EY = 0.25, EZ = 0.07;
-  const cyl = (sgn, d, off = 0, x = 0) => { const a = sgn * 22.5 * RAD; return [x, EY + d * Math.cos(a) - off * Math.sin(a), EZ + d * Math.sin(a) + off * Math.cos(a)]; };
-  S.add(tube([-0.105, EY, EZ], [0.105, EY, EZ], 0.105, 0.105, sg(22, 8), CR.alu), 50);
-  S.add(rbox(0, 0.178, EZ, 0.16, 0.08, 0.19, CR.alu, { r: 0.04, bev: 0.02 }), 50);
-  for (const sgn of [1, -1]) {
-    const an = sgn * 22.5 * RAD, ax = [0, Math.cos(an), Math.sin(an)];
-    S.add(turned(cyl(sgn, 0.085), ax, [[0.062, 0], [0.062, 0.035], [0.048, 0.04], [0.048, 0.16]], sg(14, 6), (s) => (s < 2 ? CR.alu : CR.fin)), 50);
-    if (!LOD) for (let k = 0; k < 9; k++) S.add(turned(cyl(sgn, 0.132 + k * 0.0135), ax, [[0.066, 0], [0.066, 0.0045]], 16, () => CR.fin, CR.fin, CR.fin), 30);
-    else S.add(turned(cyl(sgn, 0.13), ax, [[0.064, 0], [0.064, 0.115]], 6, () => CR.fin, CR.fin, CR.fin), 30);
-    S.add(turned(cyl(sgn, 0.245), ax, [[0.057, 0], [0.057, 0.072]], sg(14, 6), () => CR.alu, CR.alu, CR.alu), 50);
-    if (!LOD) for (let k = 0; k < 4; k++) S.add(turned(cyl(sgn, 0.252 + k * 0.0155), ax, [[0.075, 0], [0.075, 0.006]], 16, () => CR.alu, CR.alu, CR.alu), 30);
-    { const c = cyl(sgn, 0.339); S.add(rbox(c[0], c[1], c[2], 0.17, 0.056, 0.118, C.alloy, { rx: an, r: 0.03, bev: 0.016 }), 50); }
-    if (!LOD) {
-      for (const sd of [1, -1]) for (const o of [-0.031, 0.031]) S.add(tube(cyl(sgn, 0.339, o, sd * 0.08), cyl(sgn, 0.339, o, sd * 0.102), 0.021, 0.016, 8, C.chrome), 45);
-      // pushrod tubes on the right, fanning up from the cam case
-      for (const o of [-0.021, 0.021]) S.add(pipe([[-0.094, EY + 0.09, EZ + sgn * 0.03 + o * 0.6], cyl(sgn, 0.18, o * 0.9, -0.09), cyl(sgn, 0.318, o, -0.088)], [0.012, 0.0095, 0.0095], 6, C.chrome), 50);
-    }
-  }
-  if (!LOD) {
-    // round air cleaner on the right between the cylinders, on its manifold; small bright carburettor body on the left
-    S.add(tube([0.07, 0.485, EZ], [-0.118, 0.50, EZ], 0.022, 0.022, 8, CR.alu, { caps: false }), 50);
-    S.add(turned([-0.115, 0.50, EZ], [-1, 0, 0], [[0.04, 0], [0.064, 0.006], [0.068, 0.013], [0.068, 0.04], [0.06, 0.05], [0.036, 0.055], [0.014, 0.056], [0.014, 0.062], [0, 0.063]], 22, (s) => (s === 2 || s === 4 || s >= 6 ? C.chrome : T.gloss)), 40);
-    S.add(turned([0.07, 0.485, EZ], [1, 0, 0], [[0.028, 0], [0.031, 0.03], [0.022, 0.052], [0, 0.057]], 12, () => C.chrome), 50);
-    // cam (timing) case cover on the right, ribbed
-    const c0 = [EZ, EY, 0.074], c1 = [0.195, 0.262, 0.05];
-    S.add(loft([capsule(-0.104, c0, c1, 8), capsule(-0.136, c0, c1, 8), capsule(-0.147, c0, c1, 8, -0.014)], { def: C.alloy, capB: C.alloy }), 40);
-    for (let k = 0; k < 4; k++) S.add(box(-0.149, 0.224 + k * 0.016, 0.125, 0.006, 0.005, 0.15 - Math.abs(k - 1.5) * 0.02, C.alloy), 30);
-  }
-  // generator across the front of the case
-  S.add(tube([-0.05, 0.235, 0.20], [0.128, 0.235, 0.20], 0.04, 0.04, n12, CR.alu), 50);
-  if (!LOD) S.add(tube([0.128, 0.235, 0.20], [0.142, 0.235, 0.20], 0.034, 0.027, 12, C.chrome), 50);
-  // primary chain case on the left, black, with its two round covers
-  { const c0 = [EZ, EY, 0.088], c1 = [-0.22, 0.25, 0.104], n = sg(10, 4);
-    S.add(loft([capsule(0.10, c0, c1, n), capsule(0.16, c0, c1, n), capsule(0.174, c0, c1, n, -0.016)], { def: T.black, capB: T.black }), 40);
-    if (!LOD) {
-      S.add(turned([0.174, EY, EZ], [1, 0, 0], [[0.052, 0], [0.052, 0.01], [0.04, 0.018], [0, 0.02]], 16, () => T.gloss), 45);
-      S.add(turned([0.174, 0.25, -0.22], [1, 0, 0], [[0.08, 0], [0.08, 0.011], [0.068, 0.019], [0, 0.021]], 20, (s) => (s === 1 ? C.steel : T.gloss)), 45);
-      for (let k = 0; k < 6; k++) { const a = (Math.PI * 2 * k) / 6 + 0.3; S.add(tube([0.19, 0.25 + 0.058 * Math.sin(a), -0.22 + 0.058 * Math.cos(a)], [0.197, 0.25 + 0.058 * Math.sin(a), -0.22 + 0.058 * Math.cos(a)], 0.006, 0.005, 6, C.steel), 40); }
-    } }
-  // gearbox with its bright cover and the kick starter on the right
-  S.add(rbox(-0.02, 0.25, -0.24, 0.16, 0.165, 0.18, CR.alu, { r: 0.04, bev: 0.02 }), 50);
-  S.add(turned([-0.10, 0.25, -0.24], [-1, 0, 0], [[0.074, 0], [0.074, 0.03], [0.06, 0.044], [0, 0.047]], sg(16, 6), () => C.alloy), 45);
-  if (!LOD) {
-    S.add(pipe(bend([[-0.147, 0.25, -0.24], [-0.172, 0.29, -0.30], [-0.186, 0.47, -0.36]], 0.03, 2), 0.009, 6, C.chrome), 50);
-    S.add(tube([-0.186, 0.47, -0.36], [-0.27, 0.47, -0.36], 0.012, 0.012, 8, T.rubber), 50);
-    // hand gear lever on the left of the tank and its rod down to the gearbox
-    S.add(pipe([[0.15, 0.50, 0.285], [0.165, 0.60, 0.29], [0.192, 0.755, 0.30]], 0.0055, 5, C.chrome), 50);
-    S.add(ball([0.194, 0.765, 0.30], 0.015, 10, T.gloss), 70);
-    S.add(tube([0.15, 0.50, 0.285], [0.085, 0.345, -0.19], 0.0045, 0.0045, 4, C.steel, { caps: false }), 40);
-  }
-
-  // ------------------------------------------------ exhaust on the right: two pipes down into one, long silencer, fishtail
-  const exF = bend([[-0.05, 0.505, 0.195], [-0.10, 0.475, 0.265], [-0.14, 0.30, 0.28], [-0.15, 0.158, 0.215], [-0.152, 0.15, 0.0], [-0.178, 0.152, -0.22], [-0.192, 0.158, -0.43]], 0.07, LOD ? 1 : 3);
-  S.add(pipe(exF, 0.017, n8, C.chrome, { caps: false }), 55);
-  const exR = bend([[-0.05, 0.505, -0.06], [-0.105, 0.47, -0.115], [-0.135, 0.33, -0.13], [-0.165, 0.18, -0.15], [-0.18, 0.153, -0.27]], 0.06, LOD ? 1 : 3);
-  S.add(pipe(exR, 0.017, n8, C.chrome, { caps: false }), 55);
-  { const ns = sg(14, 6), ring = (z, y, rx, ry) => { const o = []; for (let k = 0; k < ns; k++) { const a = (2 * Math.PI * k) / ns; o.push([-0.194 + rx * Math.cos(a), y + ry * Math.sin(a), z]); } return o; };
-    const M = [[-0.40, 0.157, 0.02, 0.02], [-0.47, 0.159, 0.033, 0.033], [-0.60, 0.162, 0.035, 0.035], [-0.90, 0.170, 0.035, 0.035], [-0.935, 0.171, 0.029, 0.03], [-0.96, 0.172, 0.025, 0.032], [-1.01, 0.174, 0.016, 0.046], [-1.07, 0.176, 0.009, 0.06]];
-    S.add(loft(M.map((m) => ring(...m)), { def: C.chrome, capA: C.chrome, capB: T.under }), 50);
-    if (!LOD) S.add(tube([-0.126, r - 0.06, -0.70], [-0.17, 0.195, -0.70], 0.006, 0.006, 4, CR.frame, { caps: false }), 40); }
-
-  // ------------------------------------------------ footboards, pedals, stands
-  for (const sd of [1, -1]) {
-    S.add(rbox(sd * 0.24, 0.153, 0.135, 0.10, 0.02, 0.27, T.rubber, { rx: -0.035, r: 0.03, bev: 0.006 }), 45);
-    if (!LOD) {
-      S.add(rbox(sd * 0.24, 0.144, 0.135, 0.108, 0.006, 0.278, C.steel, { rx: -0.035, r: 0.032, bev: 0.002 }), 45);
-      for (let k = 0; k < 5; k++) S.add(box(sd * (0.21 + k * 0.015), 0.1645, 0.135, 0.006, 0.004, 0.225, T.black, { rx: -0.035 }), 30);
-      for (const z of [0.05, 0.22]) S.add(tube([sd * 0.095, 0.135, z], [sd * 0.20, 0.146, z], 0.008, 0.008, 5, CR.frame, { caps: false }), 40);
-      // brake pedal on the right, clutch pedal on the left
-      S.add(pipe([[sd * 0.19, 0.15, 0.27], [sd * 0.235, 0.20, 0.315]], 0.007, 5, C.steel), 40);
-      S.add(rbox(sd * 0.245, 0.207, 0.325, 0.065, 0.012, 0.042, T.rubber, { rx: -0.5, r: 0.012, bev: 0.004 }), 45);
-    }
-  }
-  if (!LOD) {
-    S.add(pipe(bend([[0.095, 0.14, 0.13], [0.165, 0.118, 0.10], [0.215, 0.10, -0.17]], 0.03, 2), 0.009, 5, CR.frame), 50); // side stand, folded
-    S.add(rbox(0.218, 0.098, -0.18, 0.03, 0.01, 0.05, CR.frame, { r: 0.01, bev: 0.003 }), 45);
-  }
-  // rear stand, folded up and clipped under the tail of the mudguard
-  S.add(pipe(bend([[0.152, r, zR], [0.152, 0.285, -1.215], [-0.152, 0.285, -1.215], [-0.152, r, zR]], 0.035, 2), 0.011, sg(6, 4), CR.frame), 50);
-
-  // ------------------------------------------------ final drive on the left: gearbox sprocket, chain (the wheel carries the big sprocket)
-  if (!LOD) {
-    const cx = 0.078, gz = -0.24, gy = 0.25, gr = 0.038, sr = 0.103;
-    S.add(turned([cx - 0.004, gy, gz], [1, 0, 0], [[gr, 0], [gr, 0.008]], 12, () => C.steel, C.steel, C.steel), 30);
-    for (const sn of [1, -1]) S.add(tube([cx, gy + sn * gr, gz], [cx, r + sn * sr, zR + sn * 0.012], 0.0075, 0.0075, 4, CR.chain, { phase: Math.PI / 4, caps: false }), 30);
-  }
-
-  // ------------------------------------------------ rear mudguard: long, deep, flared tail; tail lamp and plate
-  const fRr = (a) => [0.352 + (a > 150 ? 0.124 * Math.pow((a - 150) / 34, 1.7) : 0), 0.095 + (a > 150 ? (0.016 * (a - 150)) / 34 : 0), key([[10, 0.06], [40, 0.112], [140, 0.12], [165, 0.09], [184, 0.052]], a)];
-  S.add(valance(r, zR, 10, 184, sg(38, 10), fRr, PAINT, T.black, C.chrome), 40);
-  S.add(rbox(0, 0.447, -1.136, 0.064, 0.06, 0.08, T.gloss, { rx: Math.PI / 2, r: 0.02, bev: 0.012 }), 50);
-  S.add(rbox(0, 0.447, -1.17, 0.046, 0.014, 0.062, L.tail, { rx: Math.PI / 2, r: 0.014, bev: 0.005 }), 50);
-  { const up = norm([0, 1, 0.2]), pc = [0, 0.555, -1.078];
-    S.plate([pc[0], pc[1], pc[2] - (LOD ? 0.02 : 0.006)], [-1, 0, 0], up, 0.19, 0.095, 'square');
-    S.add(box(pc[0], pc[1], pc[2], 0.20, 0.105, 0.008, T.black, { rx: 0.2 }), 30);
-    if (!LOD) for (const sd of [1, -1]) S.add(tube([sd * 0.05, 0.585, -1.068], [sd * 0.05, 0.56, -1.01], 0.005, 0.005, 4, T.black, { caps: false }), 40); }
-
-  S.anchors.seat = [0, 0.74, -0.30];
-  S.anchors.gripL = [0.36, 1.021, 0.137]; S.anchors.gripR = [-0.36, 1.021, 0.137];
-  S.anchors.footL = [0.24, 0.166, 0.135]; S.anchors.footR = [-0.24, 0.166, 0.135];
-  S.anchors.eye = [0, 0.74 + 0.72, -0.30 + 0.10];
-  S.bodyWidth = 0.82;
 }
 // ---------------------------------------------------------------- supercar
 // A Le Mans-prototype style hypercar, also the car the player drives: a narrow teardrop fuselage (pointed nose,
@@ -2917,7 +2642,7 @@ const BUILDERS = {
   motorbike: buildMotorbike,
   tempo: buildTempo,
   supercar: buildSupercar,
-  cruiser: buildCruiser,
+  cruiser: knuckleBuilder({ L, PAINT, GLASS, sg, sub, add3, mul, cross, dot, norm, lerp, lerp3, clamp, sq, RAD, key, skey, mk, flip, move, rot, loft, box, rbox, lathe, tube, bend, pipe, circle, blobZ, turned, ball, coil, capsule, valance, forkSoup, wheelSoup, lod: () => LOD, split: () => SPLIT }),
   ...moreVehicles({ T, C, L, I, PAINT, GLASS, trim, metal, lamp, cabin, sg, sub, add3, mul, cross, dot, norm, dist, lerp, lerp3, clamp, sq, RAD, key, skey, ell, mk, flip, xf, move, mirrorX, rot,
     orientAway, orientDir, loft, box, rbox, lathe, tube, bend, pipe, circle, disc, quad, arcStrip, ringXY, ringXZ, ringZY, blobZ, slabX, carWheel, bikeWheel, stationList, archY, fullRing,
     liner, capGrid, buildCar, stalkMirror, forkSoup, wheelSoup, Soup, lod: () => LOD, split: () => SPLIT }),
@@ -3050,6 +2775,7 @@ export function createPlateTexture() {
 // `lights.userData.glow.value` is the lamp brightness: about 0.25 by day, 3 at night.
 // The sky is held well down as fill light for the street; paint, glass and chrome take it at their own strength so they still mirror it.
 const shiny = []; let envTex = null;
+export const reflects = (...ms) => { for (const m of ms) { shiny.push(m); if (envTex) m.envMap = envTex; } }; // materials made elsewhere that mirror the sky at their own strength
 export function setVehicleEnvironment(tex) { envTex = tex; for (const m of shiny) { m.envMap = tex; m.needsUpdate = true; } }
 export function createVehicleMaterials({ glow = 0.25, plateTexture = null } = {}) {
   const paint = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.34, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 0.95 }); // metallic paint under a hard clear coat: the sky and the street show in it
