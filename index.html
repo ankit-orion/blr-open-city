@@ -24,6 +24,8 @@
   <div id="focusNote" hidden>The keyboard is not on the ride. Click the picture to keep riding.</div>
   <button id="viewBtn" type="button" title="Switch between the rider's eyes and the view from behind (V)">View</button>
   <button id="mapBtn" type="button" title="Open the map and click a place to go there (T)">Map</button>
+  <button id="rideBtn" type="button" title="Change what you ride (1, 2, 3, 4)">Change ride</button>
+  <div id="rides" role="dialog" aria-label="Change ride" hidden><div class="tabs"></div><div class="row"></div></div>
   <button id="chaiBtn" type="button" title="Pull over for a tea and a smoke (B)">Chai Sutta</button>
   <div id="chaiPop" role="dialog" aria-label="Chai Sutta" hidden><p>Tired of the traffic? Take a chai sutta break.</p><button id="chaiYes" type="button">Chai Sutta</button><button id="chaiNo" type="button">Not now</button></div>
   <div id="chaiNote" hidden>Smoking is injurious to health</div>
@@ -59,7 +61,7 @@
       <button type="button" role="radio" aria-checked="true" data-ride="cycle"><span class="pic"></span><span class="nm">Cycle</span><span class="tp">up to 38 km/h</span></button>
       <button type="button" role="radio" aria-checked="false" data-ride="moto"><span class="pic"></span><span class="nm">Motorbike</span><span class="tp">up to 130 km/h</span><span class="mo">Click again for more bikes</span></button>
       <button type="button" role="radio" aria-checked="false" data-ride="car"><span class="pic"></span><span class="nm">Supercar</span><span class="tp">up to 340 km/h</span><span class="mo">Click again for more cars</span></button>
-      <button type="button" role="radio" aria-checked="false" data-ride="heli"><span class="pic"></span><span class="nm">Attack helicopter</span><span class="tp">up to 285 km/h</span><span class="mo">Click again for another</span></button>
+      <button type="button" role="radio" aria-checked="false" data-ride="heli"><span class="pic"></span><span class="nm">Attack helicopter</span><span class="tp">up to 450 km/h</span><span class="mo">Click again for another</span></button>
     </div>
     <button id="go" disabled>Loading the city…</button>
     <p id="credit">Map data © OpenStreetMap contributors. Sky, trees and shop interiors from Poly Haven, materials from ambientCG, sounds from Freesound (all CC0), car crash by RSF_STUDIOS on Pixabay. People from Microsoft Rocketbox (MIT). Shop names are the ones recorded on OpenStreetMap; the signboard designs are not the real ones.</p>
