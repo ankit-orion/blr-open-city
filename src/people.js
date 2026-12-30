@@ -146,6 +146,10 @@ const FRAG_WRAP = `
 `;
 // skin only: a little more of the light from the sky and the street, slightly warm, so a face in shade does not go grey
 const FRAG_FILL = '\n  reflectedLight.indirectDiffuse *= 1.0 + ( vSkin * uPeopleFx.z ) * vec3( 0.2, 0.11, 0.05 );\n';
+// the riding suit: black leather under a deep blue sky reads as navy, so the sky it takes in and mirrors is made grey (the motorbike does the same, see knuckle.js)
+const FRAG_BLACK = `#include <lights_fragment_maps>
+  if ( vSuit > 0.5 ) { const vec3 pLW = vec3( 0.2126, 0.7152, 0.0722 ); radiance = mix( vec3( dot( radiance, pLW ) ), radiance, 0.08 ); irradiance = mix( vec3( dot( irradiance, pLW ) ), irradiance, 0.08 ); }
+`;
 function lightsChunk() {
   const c = THREE.ShaderChunk.lights_fragment_begin, call = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
   const k = c.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), j = k < 0 ? -1 : c.indexOf(call, k);
@@ -164,9 +168,9 @@ function patch(mat, uniforms, animTex, opacity, propRow, helmet, suit) {
     if (sh.fragmentShader.includes('#include <map_fragment>')) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_HEAD + (lit ? FRAG_SUIT : ''))
       .replace('#include <map_fragment>', '#include <map_fragment>\n  ' + (lit ? 'if (vSuit > 0.5) pSuit(diffuseColor.rgb, vMapUv); else ' : '') + 'diffuseColor.rgb *= vTint;' + (opacity ? '\n  if (vOp > 0.5) diffuseColor.a = pow(texture2D(map, vMapUv + vec2(0.25, 0.0)).g, 0.4545);' : ''));
     if (lit) sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', FRAG_ROUGH).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  if ( vSuit > 0.5 ) metalnessFactor = pSuitM;').replace('#include <normal_fragment_maps>', FRAG_NORMAL)
-      .replace('#include <lights_fragment_begin>', lightsChunk()).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + FRAG_FILL);
+      .replace('#include <lights_fragment_begin>', lightsChunk()).replace('#include <lights_fragment_maps>', FRAG_BLACK).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + FRAG_FILL);
   };
-  mat.customProgramCacheKey = () => 'people4' + (opacity ? 1 : 0) + (mat.normalMap ? 'n' : '');
+  mat.customProgramCacheKey = () => 'people5' + (opacity ? 1 : 0) + (mat.normalMap ? 'n' : '');
   return mat;
 }
 
