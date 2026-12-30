@@ -335,7 +335,8 @@ async function start({ scene, roads, city, uniforms, W }, riders) {
 
   // walkers per street. A line along a street is used only if it clears every building; one that does not is moved in towards the kerb, and dropped if nothing clears.
   const solid = W ? makeSolid(W) : null, Q = {}, clearMemo = new Map(); let moved = 0, dropped = 0;
-  const spotClear = (r, s, off) => { if (!solid) return true; roads.at(r, s, off, Q); return !solid.inBuilding(Q.x, Q.z) && !solid.inBuilding(Q.x + Q.dz * 0.3 * Math.sign(off || 1), Q.z - Q.dx * 0.3 * Math.sign(off || 1)); };
+  const buried = (x, z) => !!roads.decks && roads.decks.inside(x, z, KERB, 0.5) > 0; /* in the side of a flyover's ramp, or a pillar */
+  const spotClear = (r, s, off) => { if (!solid) return true; roads.at(r, s, off, Q); return !buried(Q.x, Q.z) && !solid.inBuilding(Q.x, Q.z) && !solid.inBuilding(Q.x + Q.dz * 0.3 * Math.sign(off || 1), Q.z - Q.dx * 0.3 * Math.sign(off || 1)); };
   const lineClear = (r, off) => { if (!solid) return true; const k = r.i * 64 + Math.round(off * 4) + 32; let v = clearMemo.get(k); if (v === undefined) { v = true; for (let q = 2; q < r.len - 1; q += 3) if (!spotClear(r, q, off)) { v = false; break; } clearMemo.set(k, v); } return v; };
   /* a street's walkers are worked out the first time the rider comes near it (the city arrives in tiles, so there is no list of every street) */
   const byRoad = new WeakMap(); let total = 0;
@@ -555,7 +556,7 @@ async function start({ scene, roads, city, uniforms, W }, riders) {
         const c = ((w.c % pa.lap) + pa.lap) % pa.lap, off = c > pa.out ? w.off + w.bend * TURN_GAP - lat : w.off + lat, y = Math.abs(off) < half ? road : KERB; w.yy = w.yy === undefined ? y : damp(w.yy, y, 12, dt);
         const idle = w.still > 0.5; place(w, idle ? w.idle : w.clip, w.x, w.yy, w.z, w.h, d2, idle ? w.ph : w.cyc, idle ? w.rate : 0);
       } }
-    for (const w of waiting) stand(w, w.hdx, w.hdz, 0, 0, dt, bike, sensing);
+    for (const w of waiting) { if (w.bad === undefined && Math.abs(w.hx - bike.x) < R && Math.abs(w.hz - bike.z) < R) w.bad = buried(w.hx, w.hz); if (!w.bad) stand(w, w.hdx, w.hdz, 0, 0, dt, bike, sensing); }
     // the lines of walkers whose streets have been out of range for half a minute are dropped
     if (frame % 600 === 0 && pathed.length > 400) { let n = 0; for (const w of pathed) { if (w.used > frame - 900) pathed[n++] = w; else w.path = null; } pathed.length = n; }
     updateSpilled(dt); seatRiders(); drawMe(dt);

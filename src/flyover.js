@@ -85,7 +85,10 @@ export function makeFlyovers({ scene, roads, mats, data }) {
     return hit; }
   // is there a raised deck (higher than `min`) over or beside this spot? Trees, lamps, parked cars and walkers are kept out from under it.
   let cov = false; function covers(x, z, pad = 1.5, min = 0.6) { if (!shown.size) return false; cov = false; each(x, z, pad, (r, i, t, d, h) => { if (h >= min) cov = true; }); return cov; }
+  // How deep something that stands at height y at (x, z) is inside a ramp or a deck that passes through that height (0: not at all; 9: in a
+  // pillar). The map has slip roads and footpaths that run through the foot of a ramp, and decks that overlap where they join.
+  let deep = 0; function inside(x, z, y, pad = 0) { if (!shown.size) return 0; deep = 0; each(x, z, pad, (r, i, t, d, h, side) => { const q = h - y; if (q > 0.02 && q < 2.7) { if (q > deep) deep = q; } else if (q >= 2.7 && r.pl.length) { const s = r.cum[i] + (r.cum[i + 1] - r.cum[i]) * t, lat = d * side; for (let k = 0; k < r.pl.length; k++) if (Math.abs(r.pl[k] - s) < 0.7 + pad && Math.abs(lat - r.po[k]) < Math.min(PIER, r.w * 0.15) + pad) deep = 9; } }); return deep; }
   // the height of a road at a spot roads.nearest() found on it
   const heightOn = (n) => (n && n.r.h ? n.r.h[n.s >> 1] + (n.r.h[(n.s >> 1) + 1] - n.r.h[n.s >> 1]) * n.t : 0);
-  const api = { add, remove, surface, solid, covers, heightOn, shown, get count() { return shown.size; } }; roads.decks = api; return api;
+  const api = { add, remove, surface, solid, covers, inside, heightOn, shown, get count() { return shown.size; } }; roads.decks = api; return api;
 }

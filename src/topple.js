@@ -38,6 +38,7 @@ export function makeTopple({ solid, lies, seats, events, W }) {
     if (f.phase === 'fall') { const up = f.L * f.side; f.w += f.side * 11.5 * Math.sin(Math.max(0.05, up)) * dt; f.L += f.w * dt;
       if (f.L * f.side >= rest) { f.L = rest * f.side; if (Math.abs(f.w) > 1.4) { if (!f.hit) { f.hit = true; events.push({ t: 'drop', x: f.x, z: f.z, v: f.speed }); } f.w *= -0.2; } else { f.w = 0; f.phase = 'down'; } } }
     const sp = Math.hypot(f.vx, f.vz); if (sp > 0.02) { const nx = f.x + f.vx * dt, nz = f.z + f.vz * dt; if (solid.hit(nx, nz, 0.42) || (f.deck !== null && W.fly && W.fly.solid(nx, nz, 0.42, f.deck))) { if (sp > 3) events.push({ t: 'clash', x: f.x, z: f.z, v: sp * 0.6 }); f.vx *= -0.15; f.vz *= -0.15; f.om *= 0.4; } else { f.x = nx; f.z = nz; } const k = Math.max(0, sp - (f.hit ? 6.2 : 2.5) * dt) / sp; f.vx *= k; f.vz *= k; f.a += f.om * dt; f.om *= Math.exp(-(sp < 1 ? 5 : 1.1) * dt); }
+    if (f.deck !== null && sp > 0.02 && W.fly) { const h = W.fly.surface(f.x, f.z, f.deck); if (h >= 0) f.deck = h; } /* sliding along a slope: it stays on the deck */
     f.y = f.deck !== null ? f.deck : damp(f.y, groundY(f), 14, dt); f.still = f.phase !== 'fall' && sp < 0.05;
     if (f.parked) { if (f.t > 10 && near > 45) { clear(o); down.splice(down.indexOf(o), 1); } return false; }
     if (near > 108) return true; if (f.dead) return false; // its rider is dead: it lies there until the player is gone // out of sight: up again at once

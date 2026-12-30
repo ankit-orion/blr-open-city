@@ -117,7 +117,7 @@ export function buildTraffic({ scene, roads, ground, city, W }) {
     if (r.ow) { const L = Math.max(1, Math.min(e.lanes, Math.floor(U / 2.7))); out.lat = (U * (Math.min(lane, L - 1) + 0.5)) / L; roads.at(r, s, r.w / 2 - r.pkL - out.lat, out); return out; }
     const room = Math.max(0, U / 4 - 0.5), off = U / 4 + clamp(lane, -room, room); out.lat = off; if (e.dir > 0) roads.at(r, s, c0 + off, out); else { roads.at(r, r.len - s, c0 - off, out); out.dx = -out.dx; out.dz = -out.dz; out.sl = -out.sl; } return out; };
   // a stretch is driven only if its lane does not run through a building (the map has a few that overhang the street)
-  const laneOk = (e) => { if (e.ok === undefined) { let bad = 0, n = 0; for (let q = 2; q < e.r.len; q += 5) { posOn(e, q, 0, P); n++; if (solid.inBuilding(P.x, P.z)) bad++; } e.ok = bad <= (n > 12 ? 1 : 0); if (!e.ok) badLanes++; } return e.ok; }; let badLanes = 0;
+  const laneOk = (e) => { if (e.ok === undefined) { let bad = 0, n = 0; for (let q = 2; q < e.r.len; q += 5) { posOn(e, q, 0, P); n++; if (solid.inBuilding(P.x, P.z)) bad++; else if (!e.r.h && roads.decks && roads.decks.inside(P.x, P.z, 0, 0.6) > 0.6) bad += 2; /* nor through the side of a ramp or a pillar */ } e.ok = bad <= (n > 12 ? 1 : 0); if (!e.ok) badLanes++; } return e.ok; }; let badLanes = 0;
   // real junctions (three or more streets meet): one stream at a time goes through, the rest wait at a line drawn clear of the cross street
   let nTee = 0; const fixNode = (n) => { const rs = new Set(); let rad = 0; for (const e of n.out) { rs.add(e.r); rad = Math.max(rad, e.r.w / 2); } for (const e of n.ins) { rs.add(e.r); rad = Math.max(rad, e.r.w / 2); } n.jn = rs.size >= 3; n.rad = Math.min(9, rad); if (n.tee) nTee--; n.tee = null; n.dirty = false;
     // a street that ends on the side of another (the other is not cut there): its traffic joins that road part-way along, after giving way
@@ -227,6 +227,7 @@ export function buildTraffic({ scene, roads, ground, city, W }) {
           const a1 = c.a + clamp(da * (1 - Math.exp(-7 * dt)), -most, most), hx = Math.sin(a1), hz = Math.cos(a1), nx = c.x + hx * sp * dt, nz = c.z + hz * sp * dt, nose = c.halfL * 0.85;
           if (el > 0.6 && (solid.inBuilding(nx + hx * nose, nz + hz * nose) || solid.inBuilding(nx, nz)) && !solid.inBuilding(P.x, P.z)) { const k = el > 0.01 ? Math.min(1, (sp * dt) / el) : 0; c.x += ex * k; c.z += ez * k; let db = Math.atan2(P.dx, P.dz) - c.a; while (db > Math.PI) db -= 6.2832; while (db < -Math.PI) db += 6.2832; c.a += clamp(db, -most * 2, most * 2); c.turn = 0; } // that turn would clip a wall: go straight back to its line instead
           else { c.a = a1; c.x = nx; c.z = nz; c.turn = clamp(da, -0.6, 0.6); } } }
+      if (roads.decks && roads.decks.count) { const D = roads.decks, up = Math.max(D.inside(c.x, c.z, c.y), D.inside(c.x + Math.sin(c.a) * c.halfL * 0.8, c.z + Math.cos(c.a) * c.halfL * 0.8, c.y)); c.up = c.up === undefined ? (up < 3 ? up : 0) : damp(c.up, up < 3 ? up : 0, 9, dt); if (c.up > 0.005) c.y += c.up; } /* where two decks overlap, or a ramp begins, it runs on the higher one */
       if (Math.hypot(bike.x - c.x, bike.z - c.z) > 255) { drop(c); continue; }
       active.push(c);
     }
