@@ -167,3 +167,7 @@ body:not(.onfoot) #gunBtn{display:none}
 .touch #chaiBtn{right:calc(14px + env(safe-area-inset-right));top:calc(234px + env(safe-area-inset-top));bottom:auto;padding:11px 13px;-webkit-tap-highlight-color:transparent}
 .touch #chaiPop{top:calc(290px + env(safe-area-inset-top));z-index:6}.touch #chaiNote{bottom:calc(214px + env(safe-area-inset-bottom))}.smoking #placeCard,.smoking #help{visibility:hidden}
 @media (max-height:480px){.touch #chaiPop{top:calc(60px + env(safe-area-inset-top))}.touch #chaiNote{bottom:calc(20px + env(safe-area-inset-bottom))}.touch #chaiBtn{right:calc(118px + env(safe-area-inset-right));top:calc(98px + env(safe-area-inset-top))}}
+#pad #upBtn,#pad #downBtn{display:none;width:82px;height:54px;border-radius:12px;font-size:16px}.inheli #pad #upBtn,.inheli #pad #downBtn{display:block}.inheli #hornBtn{display:none}
+#upBtn{left:calc(14px + env(safe-area-inset-left));bottom:calc(172px + env(safe-area-inset-bottom))}#downBtn{left:calc(14px + env(safe-area-inset-left));bottom:calc(110px + env(safe-area-inset-bottom))}
+.touch .inheli #placeCard{visibility:hidden}
+@media (max-height:520px) and (orientation:landscape){#pad #upBtn,#pad #downBtn{height:46px}#upBtn{bottom:calc(148px + env(safe-area-inset-bottom))}#downBtn{bottom:calc(96px + env(safe-area-inset-bottom))}}

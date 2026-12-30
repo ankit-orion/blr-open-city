@@ -11,10 +11,12 @@ export function makeTouchPad({ bike, guns }) {
     const off = (e) => { if (!ids.delete(e.pointerId) || ids.size) return; el.classList.remove('on'); up(e); };
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, off); quiet(el); };
   let sprintT = 0;
-  hold($('goBtn'), () => { bike.keys.KeyW = true; clearTimeout(sprintT); sprintT = setTimeout(() => { if (bike.keys.KeyW) bike.keys.ShiftLeft = true; }, 1100); }, () => { clearTimeout(sprintT); bike.keys.KeyW = false; bike.keys.ShiftLeft = false; });
+  hold($('goBtn'), () => { bike.keys.KeyW = true; clearTimeout(sprintT); sprintT = setTimeout(() => { if (bike.keys.KeyW && !bike.ride.heli) bike.keys.ShiftLeft = true; }, 1100); }, () => { clearTimeout(sprintT); bike.keys.KeyW = false; if (!bike.ride.heli) bike.keys.ShiftLeft = false; });
   hold($('brakeBtn'), () => { bike.keys.KeyS = true; }, () => { bike.keys.KeyS = false; });
   hold($('hornBtn'), () => { if (bike.enabled) bike.events.push('bell'); }, () => {});
   if (guns && $('gunBtn')) { hold($('gunBtn'), () => { guns.draw(!guns.out); $('gunBtn').textContent = guns.out ? 'Put away' : 'Gun'; }, () => {}); hold($('fireBtn'), () => guns.trigger(true), () => guns.trigger(false)); hold($('swapBtn'), () => guns.swap(), () => {}); }
+  // the helicopter: Shift takes it down on a keyboard, so sprinting is kept off that key above
+  if ($('upBtn')) { hold($('upBtn'), () => { bike.keys.Space = true; }, () => { bike.keys.Space = false; }); hold($('downBtn'), () => { bike.keys.ShiftLeft = true; }, () => { bike.keys.ShiftLeft = false; }); }
   if ($('offBtn')) hold($('offBtn'), () => bike.change(), () => {});
   // steering: one bar, left half and right half; the thumb can slide from one to the other without lifting
   let sid = null; const set = (s) => { bike.keys.KeyA = s < 0; bike.keys.KeyD = s > 0; L.classList.toggle('on', s < 0); R.classList.toggle('on', s > 0); };
