@@ -54,7 +54,7 @@ export function makeChai({ scene, W, small }) {
     else if (stage === 'find') { if (sT > 0.25) { if (spot && stall && Math.hypot(spot.x - bike.x, spot.z - bike.z) < 45 && !(wallah && wallah.hit)) { /* the same stall again */ } else { const s = look(); if (!s) { stop(); say('No room for a tea stall here. Try a wider footpath'); return; } put(s); spot = s; } bike.goal = { x: spot.x, z: spot.z, run: Math.hypot(spot.x - bike.x, spot.z - bike.z) > 14 }; path = way(); aim(Math.hypot(spot.x - bike.x, spot.z - bike.z)); seen.t = 0; seen.x = bike.x; seen.z = bike.z; set('walk'); say('Chai sutta time'); } }
     else if (stage === 'walk') { const d = Math.hypot(spot.x - bike.x, spot.z - bike.z);
       // round whatever stands between (most often the car he has just left): from corner to corner of the way found, looked for again when he is held up
-      if (path && path.length > 1 && Math.hypot(path[0][0] - bike.x, path[0][1] - bike.z) < 0.2) { path.shift(); aim(d); } if ((seen.t += dt) > 0.8) { if (bike.goal && d > 0.5 && Math.hypot(bike.x - seen.x, bike.z - seen.z) < 0.3) { path = way(); aim(d); } seen.t = 0; seen.x = bike.x; seen.z = bike.z; }
+      if (path && path.length > 1 && Math.hypot(path[0][0] - bike.x, path[0][1] - bike.z) < 0.32) { path.shift(); aim(d); } if ((seen.t += dt) > 0.8) { if (bike.goal && d > 0.5 && Math.hypot(bike.x - seen.x, bike.z - seen.z) < 0.3) { path = way(); aim(d); } seen.t = 0; seen.x = bike.x; seen.z = bike.z; }
       if (!bike.ride.foot) stop(); else if (d < 0.3 || (sT > 16 && d < 60)) { bike.x = spot.x; bike.z = spot.z; bike.goal = null; begin(); } else if (!bike.goal) stop(); }
     if (spot && !stage && Math.hypot(spot.cx - bike.x, spot.cz - bike.z) > 130) clearStall();
     // now and then somebody has to say it
