@@ -126,6 +126,8 @@ export function makeClutter({ meta, uniforms, W = null }) {
   stats.counts = counts; stats.atlasMs = Math.round(tAtlas); stats.startMs = Math.round(performance.now() - t0); void tPlace;
   Object.defineProperty(stats, 'built', { get: () => builtN }); Object.defineProperty(stats, 'buildMs', { get: () => Math.round(buildMs) }); Object.defineProperty(stats, 'trisBuilt', { get: () => list.reduce((a, c) => a + (c.built ? c.tris : 0), 0) });
   void uniforms;
-  const api = { W, events, strike: poles.strike, kick: poles.kick, blast: poles.blast, adoptProps: poles.adoptProps, releaseProps: poles.releaseProps, poles, dogSpots, chunks: [], solids, update, prewarm, stats, materials: mats, cells: list, showcase, protoNames: () => Object.keys(models.defs), tileSteps, addTile, removeTile };
+  // a few things from the list of models as one mesh of their own: [[name, x, y, z, turn], ...]
+  const piece = (items) => { const g = S.solid; g.n = g.ni = 0; const x0_ = items[0][1], z0_ = items[0][3]; g.ox = x0_; g.oz = z0_; for (const it of items) { Ps.set(it[1], it[2], it[3]); Qt.setFromEuler(Eu.set(0, it[4], 0, 'YXZ')); Sc.set(1, 1, 1); M.compose(Ps, Qt, Sc); g.add(models.get(it[0]), M.elements); } const m = new THREE.Mesh(g.build(), mats.solid); m.castShadow = m.receiveShadow = true; m.position.set(x0_, 0, z0_); return m; };
+  const api = { W, piece, events, strike: poles.strike, kick: poles.kick, blast: poles.blast, adoptProps: poles.adoptProps, releaseProps: poles.releaseProps, poles, dogSpots, chunks: [], solids, update, prewarm, stats, materials: mats, cells: list, showcase, protoNames: () => Object.keys(models.defs), tileSteps, addTile, removeTile };
   return api;
 }

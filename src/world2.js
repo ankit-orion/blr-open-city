@@ -20,6 +20,7 @@ import { makeBlast } from './blast.js';
 import { makeLife } from './life.js';
 import { makePolice } from './police.js';
 import { makeDogs } from './dogs.js';
+import { makeChai } from './chai.js';
 
 export async function extend(ctx) {
   const { sunDir, scene, camera, state, city, index, roads, ground, mats, say, tick, sun, Q, canvas } = ctx;
@@ -139,6 +140,7 @@ export async function extend(ctx) {
   const dogs = clutter ? makeDogs({ scene, W }) : null; W.dogs = window.__ride.dogs = dogs;
   const police = traffic && people ? makePolice({ scene, W, small: PHONE }) : null; W.police = window.__ride.police = police; const starEl = $('stars'); let starWas = '';
   const showStars = () => { if (!police || !starEl) return; const k = police.stars + (police.losing ? 'l' : ''); if (k === starWas) return; starWas = k; starEl.hidden = !police.stars; starEl.classList.toggle('losing', police.losing); [...starEl.children].forEach((e, i) => e.classList.toggle('on', i < police.stars)); starEl.setAttribute('aria-label', police.stars + ' of 5 stars: the police are after you'); };
+  const chai = clutter && people ? makeChai({ scene, W, small: PHONE }) : null; W.chai = window.__ride.chai = chai;
   let held = false;
   if (!Q.has('fly')) state.update = (dt) => {
     dt *= life.slow; life.update(dt / life.slow); if (bigmap && bigmap.open) return; // the ride waits while the map is open
@@ -160,7 +162,7 @@ export async function extend(ctx) {
       if (!held) bike.update(dt); bike.applyCamera(camera, dt); guns.update(dt); W.blast.quake(camera, dt); state.view = (PHONE ? 1100 : 1500) + Math.min(PHONE ? 300 : 900, up * 8); updateHud(dt); sinkFade(); getInNote(); if (pcard) pcard.update(dt, bike.x, bike.z, bike.h, bike.v, camera);
     }
     if (dogs && state.mode === 'ride') dogs.update(dt, bike, camera); if (clutter) clutter.update(dt, camera); if (W.litter) W.litter.update(camera);
-    if (police && state.mode === 'ride' && !held) { police.update(dt, camera); showStars(); }
+    if (police && state.mode === 'ride' && !held) { police.update(dt, camera); showStars(); } if (chai && state.mode === 'ride' && !held) chai.update(dt);
     if (traffic) traffic.update(dt, bike, camera);
     if (people.riders && state.mode !== 'intro') { if (!traffic) people.riders.begin(); bike.seatRider(people.riders, camera); }
     people.update(dt, state.mode === 'intro' ? { x: 1e6, z: 1e6 } : bike);

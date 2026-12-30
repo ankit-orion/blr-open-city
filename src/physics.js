@@ -11,6 +11,7 @@ export function makeSolid(W) {
     if (walls) { if (inBuilding(x, z)) return true; if (rad > 0.12) for (let i = 0; i < 16; i += 2) if (inBuilding(x + RIM[i] * rad, z + RIM[i + 1] * rad)) return true; }
     if (W.trees) for (const t of W.trees.grid.at(x, z)) if (Math.hypot(t.x - x, t.z - z) < t.r + rad) return true;
     if (W.clutter && W.clutter.solids.hit(x, z, rad)) return true;
+    if (W.chai && W.chai.hit(x, z, rad)) return true;
     if (W.metro) for (const p of W.metro.piers) if (Math.abs(p[0] - x) < 2 && Math.abs(p[1] - z) < 2 && Math.hypot(p[0] - x, p[1] - z) < 0.95 + rad) return true;
     return false;
   };
