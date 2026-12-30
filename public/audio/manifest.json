@@ -495,5 +495,52 @@
   "loop": false,
   "seconds": 0.24,
   "channels": 1
+ },
+ "heli_fly": {
+  "file": "heli_fly.mp3",
+  "gain": 1,
+  "loop": true,
+  "seconds": 8.11554,
+  "pad": 0.12,
+  "channels": 1
+ },
+ "heli_idle": {
+  "file": "heli_idle.mp3",
+  "gain": 1,
+  "loop": true,
+  "seconds": 11.90362,
+  "pad": 0.12,
+  "channels": 1
+ },
+ "fire_loop": {
+  "file": "fire_loop.mp3",
+  "gain": 1,
+  "loop": true,
+  "seconds": 14.03533,
+  "pad": 0.12,
+  "channels": 1
+ },
+ "siren_wail": {
+  "file": "siren_wail.mp3",
+  "gain": 1,
+  "loop": true,
+  "seconds": 13.9,
+  "pad": 0.12,
+  "channels": 1
+ },
+ "siren_yelp": {
+  "file": "siren_yelp.mp3",
+  "gain": 1,
+  "loop": true,
+  "seconds": 5.0,
+  "pad": 0.12,
+  "channels": 1
+ },
+ "boom_1": {
+  "file": "boom_1.mp3",
+  "gain": 1,
+  "loop": false,
+  "seconds": 3.85,
+  "channels": 2
  }
 }
