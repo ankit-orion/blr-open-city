@@ -15,10 +15,10 @@ const SK = [
   [-2.1, 1.135, 2.035, 0.415, 1.575, 2.1], [-2.6, 1.31, 1.992, 0.312, 1.65, 2.02], [-3.2, 1.425, 1.955, 0.25, 1.69, 2], [-4.5, 1.505, 1.905, 0.198, 1.705, 2], [-6.4, 1.58, 1.84, 0.13, 1.71, 2]];
 const ZN = 3.28, ZT = -6.4, LEN = ZN - ZT;
 // a smooth curve through the listed values that never swings past them
-const spline = (rows, col) => { const n = rows.length, x = rows.map((r) => -r[0]), y = rows.map((r) => r[col]), d = [], m = new Array(n); for (let i = 0; i < n - 1; i++) d.push((y[i + 1] - y[i]) / (x[i + 1] - x[i])); m[0] = d[0]; m[n - 1] = d[n - 2]; for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i]);
+export const spline = (rows, col) => { const n = rows.length, x = rows.map((r) => -r[0]), y = rows.map((r) => r[col]), d = [], m = new Array(n); for (let i = 0; i < n - 1; i++) d.push((y[i + 1] - y[i]) / (x[i + 1] - x[i])); m[0] = d[0]; m[n - 1] = d[n - 2]; for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i]);
   return (z) => { const u = -z; let i = 0; while (i < n - 2 && u > x[i + 1]) i++; const h = x[i + 1] - x[i], t = clamp((u - x[i]) / h, 0, 1), a = t * t * (3 - 2 * t), b = t * (1 - t); return y[i] * (1 - a) + y[i + 1] * a + h * b * (m[i] * (1 - t) - m[i + 1] * t); }; };
 const skin = [1, 2, 3, 4, 5].map((c) => spline(SK, c)), sec = (z) => ({ b: skin[0](z), t: skin[1](z), w: skin[2](z), c: skin[3](z), p: skin[4](z) });
-const pw = (v, e) => Math.sign(v) * Math.abs(v) ** e;
+export const pw = (v, e) => Math.sign(v) * Math.abs(v) ** e;
 // a point of the skin: a runs from -90 degrees (the keel) over 0 (its left side) and 90 (the top) to 270 (the keel again); out: metres off the surface
 const onSkin = (z, a, out = 0) => { const s = sec(z), k = 2 / s.p, c = Math.cos(a), n = Math.sin(a), x = s.w * pw(c, k), y = s.c + (n > 0 ? s.t - s.c : s.c - s.b) * pw(n, k); if (!out) return [x, y, z]; const h = n > 0 ? s.t - s.c : s.c - s.b, nx = pw(c, 2 - k) / (s.w || 1), ny = pw(n, 2 - k) / (h || 1), l = Math.hypot(nx, ny) || 1; return [x + (nx / l) * out, y + (ny / l) * out, z]; };
 const angOfY = (z, y, side = 1) => { const s = sec(z), h = y > s.c ? s.t - s.c : s.c - s.b, a = Math.asin(clamp(pw((y - s.c) / h, s.p / 2), -1, 1)); return side > 0 ? a : Math.PI - a; };
@@ -77,7 +77,7 @@ function skinGeometry(nz, na, out = 0, z0 = ZN, z1 = ZT) {
 }
 
 // ---------- small solid parts, gathered by material and given their colour at the points ----------
-class Bin { constructor() { this.l = []; }
+export class Bin { constructor() { this.l = []; }
   add(geo, col, m = null) { let g = geo.index ? geo.toNonIndexed() : geo.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); if (m) g.applyMatrix4(m); const n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { c[i * 3] = col[0]; c[i * 3 + 1] = col[1]; c[i * 3 + 2] = col[2]; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); this.l.push(g); return this; }
   box(cx, cy, cz, sx, sy, sz, col, r = 0.01, rx = 0, ry = 0, rz = 0) { return this.add(new RoundedBoxGeometry(sx, sy, sz, 2, Math.min(r, sx * 0.49, sy * 0.49, sz * 0.49)), col, new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(cx, cy, cz)); }
   tube(a, b, r0, r1, col, n = 12) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), l = d.length(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return this.add(new THREE.CylinderGeometry(r1, r0, l, n), col, new THREE.Matrix4().compose(A.add(B).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1))); }
@@ -86,14 +86,14 @@ class Bin { constructor() { this.l = []; }
   mesh(mat, cast = true) { if (!this.l.length) return null; const m = new THREE.Mesh(mergeGeometries(this.l), mat); m.castShadow = cast; m.receiveShadow = true; return m; } }
 
 // a wing-like part: stations along its span, each { p: [x, y, z] of its leading edge, c: chord vector to the trailing edge, t: thickness }
-function foil(st, up) { const n = 9, P = [], I = [], prof = []; for (let i = 0; i <= n; i++) { const u = (1 - Math.cos((i / n) * Math.PI)) / 2; prof.push([u, 5 * (0.2969 * Math.sqrt(u) - 0.126 * u - 0.3516 * u * u + 0.2843 * u ** 3 - 0.1036 * u ** 4)]); } const loop = [...prof.map((q) => [q[0], q[1]]), ...prof.slice(1, -1).reverse().map((q) => [q[0], -q[1]])], m = loop.length;
+export function foil(st, up) { const n = 9, P = [], I = [], prof = []; for (let i = 0; i <= n; i++) { const u = (1 - Math.cos((i / n) * Math.PI)) / 2; prof.push([u, 5 * (0.2969 * Math.sqrt(u) - 0.126 * u - 0.3516 * u * u + 0.2843 * u ** 3 - 0.1036 * u ** 4)]); } const loop = [...prof.map((q) => [q[0], q[1]]), ...prof.slice(1, -1).reverse().map((q) => [q[0], -q[1]])], m = loop.length;
   for (const s of st) for (const [u, h] of loop) { const e = s.u || up; P.push(s.p[0] + s.c[0] * u + e[0] * h * s.t, s.p[1] + s.c[1] * u + e[1] * h * s.t, s.p[2] + s.c[2] * u + e[2] * h * s.t); }
   for (let i = 0; i + 1 < st.length; i++) for (let j = 0; j < m; j++) { const a = i * m + j, b = i * m + ((j + 1) % m), c = a + m, d = b + m; I.push(a, b, c, b, d, c); } for (const [i, f] of [[0, 0], [st.length - 1, 1]]) for (let j = 1; j + 1 < m; j++) if (f) I.push(i * m, i * m + j, i * m + j + 1); else I.push(i * m, i * m + j + 1, i * m + j);
   let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
   /* which way round the faces go depends on how the span and the chord lie: turn them if they look inwards */ let v = 0; const q = g.index.array; for (let i = 0; i < q.length; i += 3) { const a = q[i] * 3, b = q[i + 1] * 3, c = q[i + 2] * 3; v += P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]); } if (v < 0) { for (let i = 0; i < q.length; i += 3) { const k = q[i + 1]; q[i + 1] = q[i + 2]; q[i + 2] = k; } g.computeVertexNormals(); } return g; }
 
 // blades that turn too fast to see: each is smeared over the angle it sweeps while the picture is taken, as in a photograph
-function discMaterial(n, chord, tip) { return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uAng: { value: 0 }, uSweep: { value: 0.3 }, uShow: { value: 0 }, uN: { value: n }, uChord: { value: chord }, uTip: { value: new THREE.Vector2(tip * 0.93, tip * 0.965) }, uR: { value: tip }, uCol: { value: new THREE.Color(0.02, 0.021, 0.023) } },
+export function discMaterial(n, chord, tip) { return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uAng: { value: 0 }, uSweep: { value: 0.3 }, uShow: { value: 0 }, uN: { value: n }, uChord: { value: chord }, uTip: { value: new THREE.Vector2(tip * 0.93, tip * 0.965) }, uR: { value: tip }, uCol: { value: new THREE.Color(0.02, 0.021, 0.023) } },
   vertexShader: 'varying vec2 vP; void main() { vP = vec2(position.x, -position.z); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `varying vec2 vP; uniform float uAng, uSweep, uShow, uN, uChord, uR; uniform vec2 uTip; uniform vec3 uCol;
     void main() { float r = length(vP); if (r > uR) discard; float st = 6.2831853 / uN, a = atan(vP.y, vP.x) - uAng, hc = uChord * 0.5 / r, sw = max(uSweep, 0.02); a = mod(a, st) - st; float cov = 0.0;
@@ -101,7 +101,7 @@ function discMaterial(n, chord, tip) { return new THREE.ShaderMaterial({ transpa
       float edge = smoothstep(uR, uR - 0.05, r); vec3 c = mix(uCol, vec3(0.75, 0.55, 0.05), step(uTip.x, r) * step(r, uTip.y)); gl_FragColor = vec4(c, clamp(cov + 0.018, 0.0, 0.92) * edge * uShow); }` }); }
 
 // the pilot's screens, drawn afresh a few times a second
-function makePanel() { const c = document.createElement('canvas'); c.width = 768; c.height = 320; const g = c.getContext('2d'), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+export function makePanel() { const c = document.createElement('canvas'); c.width = 768; c.height = 320; const g = c.getContext('2d'), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const dial = (x, y, r, name, k, txt, red = 0.88) => { g.save(); g.translate(x, y); g.fillStyle = '#0a0b0d'; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.lineWidth = 3; g.strokeStyle = '#4a4e54'; g.stroke(); const a0 = 2.3, a1 = 7.1; g.lineWidth = 5; g.strokeStyle = '#2fa35a'; g.beginPath(); g.arc(0, 0, r - 8, a0 + 0.9, a0 + (a1 - a0) * red); g.stroke(); g.strokeStyle = '#c33025'; g.beginPath(); g.arc(0, 0, r - 8, a0 + (a1 - a0) * red, a1); g.stroke(); g.fillStyle = '#dfe3e6'; for (let i = 0; i <= 10; i++) { const a = a0 + ((a1 - a0) * i) / 10; g.save(); g.rotate(a); g.fillRect(r - 13, -1, 8, 2); g.restore(); } g.font = '600 13px Arial'; g.textAlign = 'center'; g.fillText(name, 0, r * 0.42); g.font = '700 17px Arial'; g.fillText(txt, 0, r * 0.78); g.rotate(a0 + (a1 - a0) * clamp(k, 0, 1)); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-8, -3); g.lineTo(r - 14, -1); g.lineTo(r - 14, 1); g.lineTo(-8, 3); g.fill(); g.restore(); };
   const draw = (s) => { g.fillStyle = '#15171a'; g.fillRect(0, 0, 768, 320);
     // the main screen: the horizon, speed on the left, height on the right, heading underneath
@@ -114,7 +114,9 @@ function makePanel() { const c = document.createElement('canvas'); c.width = 768
   return { tex: t, draw }; }
 
 const DARK = [0.022, 0.023, 0.025], GREY = [0.09, 0.093, 0.1], LEATHER = [0.034, 0.03, 0.028], WHITE = [0.82, 0.83, 0.84], BLUE = [0.0035, 0.016, 0.063], STEEL = [0.55, 0.56, 0.58], BURNT = [0.2, 0.16, 0.13], CARPET = [0.05, 0.052, 0.058];
-export const HELI = { R: 5.35, hubY: 3.12, tailR: 0.93, tail: [-0.30, 2.0, -6.12], seat: [-0.42, 1.03, 1.12], eye: [-0.42, 1.80, 1.30] };
+export const HELI = { R: 5.35, hubY: 3.12, tailR: 0.93, tail: [-0.30, 2.0, -6.12], seat: [-0.42, 1.03, 1.12], eye: [-0.42, 1.80, 1.30],
+  // how it flies and what of it touches things (read by heli.js). feet, posts: how far to the right or ahead of the mast; a post is [ahead, radius, from, to, 1 for the blades]
+  spec: { length: 9.9, width: 2.3, height: 3.2, omega: 41, feet: [[1, 1.6], [-1, 1.6], [1, -1], [-1, -1]], wheels: false, posts: [[1.2, 1.15, 0.4, 2.3, 0], [2.9, 0.4, 0.8, 1.6, 0], [-3.4, 0.35, 1.4, 2, 0], [-6.1, 0.5, 1, 3, 0], [0, 4.9, 3.0, 3.3, 1]], blade: [5.1, 3.1], pivot: 1.6, strike: [0.8, 1.25], smoke: [1.9, 2.6], drag: 0.00155, tough: 1, cam: [13.5, 2.2, 4.5], dust: 2.6 } };
 
 export function buildHeli(M, small = false) {
   const root = new THREE.Group(), turn = new THREE.Group(), body = new THREE.Group(); root.name = 'heli'; turn.rotation.y = Math.PI; root.add(turn); turn.add(body);
