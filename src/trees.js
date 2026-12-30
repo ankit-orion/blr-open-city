@@ -38,12 +38,17 @@ void RE_Direct_Tree( const in IncidentLight directLight, const in vec3 geometryP
 #undef RE_Direct
 #define RE_Direct RE_Direct_Tree
 `;
+// What stands between the camera and the one it follows is seen through: a soft-edged hole round the line from one to the other, and
+// nothing right in front of the lens. uSee: where he is as the camera sees him, and how wide (0: off).
+const SEE = /* glsl */`{ float nearK = smoothstep( 0.5, 2.2, length( vViewPosition ) ), k = uSee.w > 0.0 ? nearK : 1.0;
+  if ( uSee.w > 0.0 ) { vec3 q = - vViewPosition; float t = q.z / min( uSee.z, -0.1 ); if ( t < 1.0 ) { float wide = uSee.w * ( 0.35 + 0.65 * t ), off = length( q.xy - uSee.xy * t ) / wide; k = min( k, mix( smoothstep( 0.75, 1.55, off ), 1.0, smoothstep( 0.9, 1.0, t ) ) ); } }
+  if ( k < 0.999 && treeIgn( gl_FragCoord.xy + 17.0 ) >= k ) discard; }`;
 const FADE = /* glsl */`{ float fd = vFade; if ( fd < 0.999 && fd > -0.999 ) { float n = treeIgn( gl_FragCoord.xy ); if ( fd >= 0.0 ? n >= fd : n < 1.0 + fd ) discard; } }`;
 
 function treeMaterial(t, uniforms) {
   const mat = new THREE.MeshStandardMaterial({ map: t.leaf, normalMap: t.leafN, side: THREE.DoubleSide, alphaTest: 0.5, alphaToCoverage: true, roughness: 0.6, metalness: 0 });
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uTime: uniforms.uTime, uAlpha: { value: t.alpha }, uBark: { value: t.bark }, uBarkN: { value: t.barkN }, uTwig: { value: t.twig || t.bark } });
+    Object.assign(sh.uniforms, { uTime: uniforms.uTime, uSee: uniforms.uSee || { value: new THREE.Vector4() }, uAlpha: { value: t.alpha }, uBark: { value: t.bark }, uBarkN: { value: t.barkN }, uTwig: { value: t.twig || t.bark } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + WIND + 'attribute vec4 aInst; varying float vKind; varying float vAO; varying vec3 vTint; varying float vFade;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         #ifdef USE_INSTANCING
@@ -53,7 +58,7 @@ function treeMaterial(t, uniforms) {
         #endif
         vKind = aAux.z * 255.0; vAO = aAux.x;`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uAlpha, uBark, uBarkN, uTwig; varying float vKind; varying float vAO; varying vec3 vTint; varying float vFade;\n' + NOISE)
+      .replace('#include <common>', '#include <common>\nuniform vec4 uSee; uniform sampler2D uAlpha, uBark, uBarkN, uTwig; varying float vKind; varying float vAO; varying vec3 vTint; varying float vFade;\n' + NOISE)
       .replace('#include <map_fragment>', /* glsl */`
         { vec3 lc = texture2D( map, vMapUv ).rgb; float la = texture2D( uAlpha, vMapUv ).g; vec3 bc = texture2D( uBark, vMapUv ).rgb, tc = texture2D( uTwig, vMapUv ).rgb;
           if ( vKind < 0.5 ) { vec3 l2 = lc * vTint; float lg = dot( l2, vec3( 0.3, 0.6, 0.1 ) ); diffuseColor.rgb *= max( mix( vec3( lg ), l2, 1.4 ), 0.0 ) * 0.7; diffuseColor.a = la; }
@@ -64,6 +69,7 @@ function treeMaterial(t, uniforms) {
             a = diffuseColor.a * ( 1.0 + 0.25 * lod );            // leaves keep their cover as the picture gets small
             a = clamp( ( a - 0.5 ) / max( fwidth( a ), 0.0001 ) + 0.5, 0.0, 1.0 ); if ( a <= 0.0 ) discard; }
           diffuseColor.a = a; }
+        ${SEE}
         ${FADE}`)
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', 'if ( vKind > 0.5 ) normal *= faceDirection;'))
       .replace('#include <normal_fragment_maps>', /* glsl */`
@@ -74,7 +80,7 @@ function treeMaterial(t, uniforms) {
       // how much sky each part of the crown sees, worked out from the scan: dark inside and underneath, bright on top
       .replace('#include <aomap_fragment>', '{ float ao = vAO; reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao * ao; reflectedLight.directDiffuse *= mix( 1.0, ao, 0.8 ); reflectedLight.directSpecular *= ao; }');
   };
-  mat.customProgramCacheKey = () => 'scantree';
+  mat.customProgramCacheKey = () => 'scantree2';
   // three copies map and alphaTest from the drawn material onto this one when it draws shadows, so the cut-out is read through the map's uv
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t.leaf, alphaTest: 0.5, side: THREE.DoubleSide });
   depth.onBeforeCompile = (sh) => {

@@ -1,0 +1,6 @@
+// puts the player on a road with a tree between him and the camera (?fixed): import('/dev_tree.js'); treeTest('car')
+const R = window.__ride, b = R.bike, G = R.W.trees.grid, N = R.W.roads; const c = new Set(); for (let x = b.x - 300; x < b.x + 300; x += 12) for (let z = b.z - 250; z < b.z + 250; z += 12) for (const t of G.at(x, z)) c.add(t);
+const L = [...c].map((t) => [t, N.nearest(t.x, t.z, 14)]).filter(([t, r]) => r && r.d < r.r.w / 2 + 2.6 && r.r.k <= 4 && r.r.w > 6);
+document.getElementById('cover').style.display = 'none'; document.getElementById('focusNote').style.visibility = 'hidden';
+window.treeTest = (id, i = 0, hud = 0) => { const [t, r] = L[i % L.length]; document.getElementById('hud').style.opacity = hud; if (b.view !== 'tpp') b.toggleView(); if (id === 'foot') { if (!b.ride.foot) { b.setRide('cycle'); b.teleport(r.px, r.pz, Math.atan2(r.dx, -r.dz)); b.getOff(); } } else b.setRide(id); b.x = r.px; b.z = r.pz; b.h = Math.atan2(r.dx, -r.dz); b.v = 0; b.camYaw = null; R.step(3, 1 / 60); const yaw = Math.atan2(b.x - t.x, -(b.z - t.z)); if (b.ride.foot) b.camYaw = yaw; else { b.lookYaw = Math.atan2(Math.sin(yaw - b.h), Math.cos(yaw - b.h)); b.lookIdle = -99; } R.step(40, 1 / 60); return [L.length, +r.d.toFixed(1), b.lookYaw]; };
+export default 1;
