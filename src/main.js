@@ -7,6 +7,7 @@ import { makeFacadeTextures, makeFacadeMaterial } from './facades.js';
 import { makePost } from './post.js';
 import { PHONE } from './device.js';
 import { splitShadows } from './shadows.js';
+import { warm, makeFeeder } from './warm.js';
 
 const Q = new URLSearchParams(location.search);
 const canvas = document.getElementById('view');
@@ -71,6 +72,7 @@ async function boot() {
   state.world = { city, roads, ground, index }; window.__ride.world = state.world; window.__ride.bootT0 = t0;
   const more = await import('./world2.js');
   await more.extend({ scene, camera, renderer, state, city, index, roads, ground, mats: { gm, wallMat, roofMat }, say, tick, sun, sunDir, Q, canvas });
+  say('Almost ready…'); await tick(); if (Q.get('warm') !== '0') await warm({ renderer, scene, camera, post, light: PHONE });
   say('Ride'); go.disabled = false; state.ready = true; window.__ride.bootMs = Math.round(performance.now() - t0);
 }
 
@@ -80,7 +82,7 @@ addEventListener('keydown', (e) => { fly.keys[e.code] = true; }); addEventListen
 window.__ride.fly = fly;
 
 const post = Q.get('ao') === '0' ? null : makePost(renderer, scene, camera, { sunDir, haze: HAZE }); window.__ride.post = post;
-const clock = new THREE.Clock();
+const clock = new THREE.Clock(), feeder = makeFeeder(PHONE ? 8e5 : 1.5e6); window.__ride.feeder = feeder;
 // When a computer cannot keep up, the city is drawn a little smaller and enlarged again (the writing on the screen stays sharp); with time to
 // spare it goes back up. Some screens only show 30 pictures a second whatever is drawn (a laptop saving its battery): if drawing smaller has
 // not made it any quicker, the full picture comes back and stays for a while.
@@ -108,7 +110,7 @@ function tickOnce(dt) {
   const c = camera.position; shadows.update(camera, dt);
   // show only chunks near enough to matter
   const view = state.view; for (const g of state.chunks) { if (!g.userData.lazyM) { g.userData.lazyM = 1; if (!Object.hasOwn(g, 'updateMatrixWorld')) g.updateMatrixWorld = skipHidden; /* the trees have one of their own: it picks the ones near by to be drawn in full */ } const d = Math.hypot(g.userData.x - c.x, g.userData.z - c.z); g.visible = d < (g.userData.range || view) && d >= (g.userData.minRange || 0); }
-  if (post) post.render(); else renderer.render(scene, camera);
+  feeder.before(state.chunks, state.mode !== 'ride'); if (post) post.render(); else renderer.render(scene, camera); feeder.after();
 }
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (post) post.setSize(); });
 window.__ride.step = (n = 1, dt = 1 / 30) => { for (let i = 0; i < n; i++) tickOnce(dt); };
