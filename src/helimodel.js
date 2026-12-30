@@ -116,7 +116,7 @@ export function makePanel() { const c = document.createElement('canvas'); c.widt
 const DARK = [0.022, 0.023, 0.025], GREY = [0.09, 0.093, 0.1], LEATHER = [0.034, 0.03, 0.028], WHITE = [0.82, 0.83, 0.84], BLUE = [0.0035, 0.016, 0.063], STEEL = [0.55, 0.56, 0.58], BURNT = [0.2, 0.16, 0.13], CARPET = [0.05, 0.052, 0.058];
 export const HELI = { R: 5.35, hubY: 3.12, tailR: 0.93, tail: [-0.30, 2.0, -6.12], seat: [-0.42, 1.03, 1.12], eye: [-0.42, 1.80, 1.30],
   // how it flies and what of it touches things (read by heli.js). feet, posts: how far to the right or ahead of the mast; a post is [ahead, radius, from, to, 1 for the blades]
-  spec: { length: 9.9, width: 2.3, height: 3.2, omega: 41, feet: [[1, 1.6], [-1, 1.6], [1, -1], [-1, -1]], wheels: false, posts: [[1.2, 1.15, 0.4, 2.3, 0], [2.9, 0.4, 0.8, 1.6, 0], [-3.4, 0.35, 1.4, 2, 0], [-6.1, 0.5, 1, 3, 0], [0, 4.9, 3.0, 3.3, 1]], blade: [5.1, 3.1], pivot: 1.6, strike: [0.8, 1.25], smoke: [1.9, 2.6], drag: 0.00155, tough: 1, cam: [13.5, 2.2, 4.5], dust: 2.6 } };
+  spec: { length: 9.9, width: 2.3, height: 3.2, omega: 41, feet: [[1, 1.6], [-1, 1.6], [1, -1], [-1, -1]], wheels: false, posts: [[1.2, 1.15, 0.4, 2.3, 0], [2.9, 0.4, 0.8, 1.6, 0], [-3.4, 0.35, 1.4, 2, 0], [-6.1, 0.5, 1, 3, 0], [0, 4.9, 3.0, 3.3, 1]], blade: [5.1, 3.1], pivot: 1.6, strike: [0.8, 1.25], smoke: [1.9, 2.6], drag: 0.00074, push: 1.6, tough: 1, cam: [13.5, 2.2, 4.5], dust: 2.6 } };
 
 export function buildHeli(M, small = false) {
   const root = new THREE.Group(), turn = new THREE.Group(), body = new THREE.Group(); root.name = 'heli'; turn.rotation.y = Math.PI; root.add(turn); turn.add(body);

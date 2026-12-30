@@ -11,7 +11,7 @@ import { Bin, foil, discMaterial, makePanel } from './helimodel.js';
 const ZF = 5.5, SPAN = 15.5, TOPY = 3.65; // the picture runs from z = ZF back over SPAN metres; its top edge is TOPY metres up
 export const GUNSHIP = { R: 7.3, hubY: 3.86, tailR: 1.33, tail: [-0.48, 3.14, -8.66], seat: [0, 1.93, 1.30], eye: [0, 2.80, 1.44],
   // how it flies and what of it touches things: read by heli.js
-  spec: { length: 17.6, width: 4.9, height: 4.3, omega: 28.6, feet: [[1.28, 1.75], [-1.28, 1.75], [0, -7.42]], wheels: true, posts: [[3.2, 1.0, 0.8, 3.0, 0], [5.0, 0.5, 0.85, 2.1, 0], [-0.75, 2.5, 1.1, 2.2, 0], [-4.4, 0.45, 1.0, 2.4, 0], [-8.3, 0.7, 0.6, 4.2, 0], [0, 6.8, 3.75, 4.15, 1]], blade: [7.0, 3.95], pivot: 2.0, strike: [2.6, 1.7], smoke: [3.3, 2.7], drag: 0.00066, tough: 0.5, cam: [20, 3.1, 7], dust: 3.6 } };
+  spec: { length: 17.6, width: 4.9, height: 4.3, omega: 28.6, feet: [[1.28, 1.75], [-1.28, 1.75], [0, -7.42]], wheels: true, posts: [[3.2, 1.0, 0.8, 3.0, 0], [5.0, 0.5, 0.85, 2.1, 0], [-0.75, 2.5, 1.1, 2.2, 0], [-4.4, 0.45, 1.0, 2.4, 0], [-8.3, 0.7, 0.6, 4.2, 0], [0, 6.8, 3.75, 4.15, 1]], blade: [7.0, 3.95], pivot: 2.0, strike: [2.6, 1.7], smoke: [3.3, 2.7], drag: 0.00059, push: 2, tough: 0.5, cam: [20, 3.1, 7], dust: 3.6 } };
 
 const F = (z) => (z > 1.15 ? 1.15 + (z - 1.15) * 1.17 : z); // the cockpit's lengths below were first taken a little short
 const drawnOut = (rows) => rows.map(([z, p]) => [F(z), p]);

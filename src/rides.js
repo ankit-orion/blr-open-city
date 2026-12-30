@@ -43,9 +43,9 @@ export const RIDES = {
   },
 };
 // The helicopter flies by rules of its own (heli.js).
-RIDES.heli = { id: 'heli', heli: true, kind: 'heli', mass: 1600, name: 'Light helicopter', by: 'by helicopter', top: 'up to 230 km/h', pose: 'drive', sound: 'heli', horn: 'none', color: 0xffffff, probes: [[1.4, 1.5], [-1.2, 1.3], [-4, 0.8], [-6, 0.9]], halfL: 3.2, halfW: 1.15, front: 1.6, out: 1.2 /* where he steps out, ahead of the mast */, eye: [0.42, 1.8, -1.3], pitch: -0.13, fov: 74, gunCam: [6, 1.6, 2], cam: { d: 13.5, dv: 0.05, h: 2.2, look: 5, min: 4.5, fov: 58 },
+RIDES.heli = { id: 'heli', heli: true, kind: 'heli', mass: 1600, name: 'Light helicopter', by: 'by helicopter', top: 'up to 360 km/h', pose: 'drive', sound: 'heli', horn: 'none', color: 0xffffff, probes: [[1.4, 1.5], [-1.2, 1.3], [-4, 0.8], [-6, 0.9]], halfL: 3.2, halfW: 1.15, front: 1.6, out: 1.2 /* where he steps out, ahead of the mast */, eye: [0.42, 1.8, -1.3], pitch: -0.13, fov: 74, gunCam: [6, 1.6, 2], cam: { d: 13.5, dv: 0.05, h: 2.2, look: 5, min: 4.5, fov: 58 },
   keys: '<b>Space</b> up <b>Shift</b> down <b>W</b><b>S</b> fly forward and back <b>A</b><b>D</b> turn <b>Q</b><b>E</b> slide sideways <b>V</b> view <b>drag</b> look <b>M</b> sound' };
-RIDES.gunship = { ...RIDES.heli, id: 'gunship', kind: 'gunship', mass: 6800, name: 'Attack helicopter', top: 'up to 285 km/h', probes: [[4.4, 0.9], [2.6, 1.3], [0, 1.4], [-3.4, 0.6], [-7.6, 0.6]], halfL: 5.1, halfW: 1.25, front: 3, out: 4.4, eye: [0, 2.8, -1.44], cam: { d: 20, dv: 0.05, h: 3.1, look: 5, min: 7, fov: 58 } };
+RIDES.gunship = { ...RIDES.heli, id: 'gunship', kind: 'gunship', mass: 6800, name: 'Attack helicopter', top: 'up to 450 km/h', probes: [[4.4, 0.9], [2.6, 1.3], [0, 1.4], [-3.4, 0.6], [-7.6, 0.6]], halfL: 5.1, halfW: 1.25, front: 3, out: 4.4, eye: [0, 2.8, -1.44], cam: { d: 20, dv: 0.05, h: 3.1, look: 5, min: 7, fov: 58 } };
 export const RIDE_IDS = ['cycle', 'moto', 'car', 'gunship']; // built at the start; the rest when first asked for
 // ---------- on foot, and the vehicles of the street ----------
 RIDES.foot = { id: 'foot', foot: true, mass: 75, name: 'On foot', by: 'on foot', probes: [[0, 0.28]], halfL: 0.3, halfW: 0.3, front: 0.1, eye: [0, 1.6, 0], pitch: 0, fov: 72, gunCam: [1.75, 0.5, 1.58], cam: { d: 3.9, dv: 0.06, h: 1.35, look: 2, min: 0.7, fov: 58 },
