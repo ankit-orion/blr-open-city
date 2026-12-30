@@ -91,6 +91,8 @@ CLIPS.run = [...STRIDE.map((p, i) => [i * 0.1, p]), ...STRIDE.map((p, i) => [0.3
 // down on the haunches with the arms over the head, shaking, and up again
 const DUCK = (s) => ({ body: [16, s * 2, 0], Spine: [30, 0, 0], Spine2: [18, s * 3, 0], Head: [26, 0, 0], LArm: [-128, 0, 22], RArm: [-130, 0, -22], LFore: [-118, 0, 0], RFore: [-116, 0, 0], LThigh: [-104, 0, 9], LCalf: [122, 0, 0], LFoot: [-10, 0, 0], RThigh: [-96, 0, -9], RCalf: [120, 0, 0], RFoot: [-8, 0, 0] });
 CLIPS.cower = [[0, {}], [0.4, DUCK(0)], [0.55, DUCK(1)], [0.7, DUCK(-1)], [0.85, DUCK(1)], [1, DUCK(0)], [1.7, {}]];
+// both arms out in front, a pistol in them, the feet apart
+{ const A = (b) => ({ body: [0, 0, 0], Spine: [5 + b, 0, 0], Spine2: [2, 0, 0], Head: [-2, 0, 0], RArm: [-84, 17, 0], RFore: [-6, 0, 0], LArm: [-82, -26, 0], LFore: [-10, 0, 0], LThigh: [-13, 0, 5], LCalf: [9, 0, 0], RThigh: [9, 0, -5], RCalf: [6, 0, 0] }); CLIPS.aim = [[0, A(0)], [0.6, A(0.8)], [1.2, A(0)]]; }
 export const RUN_STRIDE = 2.25; // metres covered by one loop of the run
 // seconds into the fall at which the body lands (the thud), and between which it lies still
 export const LANDS = { fall_f: 0.62, fall_b: 0.52, spill: 0.6 };

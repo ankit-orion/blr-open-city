@@ -1,0 +1,4 @@
+const R = window.__ride, b = R.bike, p = R.police;
+window.chase = (what, sec, each) => { for (const w of what) p.crime(w); const tr = []; for (let i = 0; i < sec; i++) { run(1, 30); const u = p.units.map((u) => Math.round(Math.hypot(u.o.x - b.x, u.o.z - b.z)) + ':' + u.v.toFixed(0) + ':' + u.inn.map((x) => +x).join('') + (u.fails || '')).join(' '); tr.push(p.stars + ' ' + u + ' hp' + Math.round(R.life.hp) + (R.life.dead ? R.life.dead.why : '')); if (each && each(i)) break; if (R.life.dead) break; } return tr; };
+window.trail = (n, dt = 0.4) => { const tr = []; for (let i = 0; i < n; i++) { run(dt, 30); tr.push(p.units.map((u) => [u.o.x.toFixed(0), u.o.z.toFixed(0), "v" + u.v.toFixed(0), "d" + Math.hypot(u.o.x - b.x, u.o.z - b.z).toFixed(0), "f" + (u.fails || 0), u.inn.map((x) => +x).join("")].join(",")).join("  ")); } return tr.join("\n"); };
+export default 1;

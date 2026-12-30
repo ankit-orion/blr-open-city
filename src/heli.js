@@ -35,7 +35,7 @@ export function wallAt(W, x, z, y) { for (const b of W.bld.grid.at(x, z)) if (b.
 function touches(W, x, z, rad, y0, y1) {
   if (wallAt(W, x, z, y0)) return true; if (rad > 0.4) for (let i = 0; i < 16; i += 2) if (wallAt(W, x + RING[i][0] * rad, z + RING[i][1] * rad, y0)) return true;
   if (y0 < 13 && W.trees) for (const t of W.trees.grid.at(x, z)) { const top = Math.min(13, 4 + t.r * 16), k = y0 > 2.6 ? Math.min(3.2, t.r * 7) : t.r; if (y0 < top && Math.hypot(t.x - x, t.z - z) < k + rad * 0.8) return true; }
-  if (y0 < 7.5 && W.clutter) { const o = W.clutter.solids.hit(x, z, Math.min(rad, 1.6)); if (o && (y0 < 1 || (o.ax === undefined && (o.h === undefined || o.h > y0)))) return true; }
+  if (y0 < 7.5 && W.clutter) { const q = W.clutter.solids.hit(x, z, Math.min(rad, 1.6)), o = q && (q.o || q); if (o && (y0 < 1 || (o.ax === undefined && (o.h === undefined || o.h > y0)))) return true; }
   if (W.metro && y1 > 8.6 && y0 < 12.6 && W.metro.near(x, z, 4.6 + rad)) return true; if (W.metro && y0 < 10) for (const p of W.metro.piers) if (Math.hypot(p[0] - x, p[1] - z) < 0.95 + rad) return true;
   if (W.fly && W.fly.count) { const d = W.fly.surface(x, z, 40); if (d > y0 + 0.9 && d - 1.9 < y1) return true; }
   return false; }

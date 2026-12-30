@@ -18,6 +18,8 @@ import { makeDebris } from './debris.js';
 import { makeGuns } from './guns.js';
 import { makeBlast } from './blast.js';
 import { makeLife } from './life.js';
+import { makePolice } from './police.js';
+import { makeDogs } from './dogs.js';
 
 export async function extend(ctx) {
   const { sunDir, scene, camera, state, city, index, roads, ground, mats, say, tick, sun, Q, canvas } = ctx;
@@ -38,7 +40,7 @@ export async function extend(ctx) {
   const signs = makeSigns(city.meta, Q.has('lowtex') || PHONE); W.signs = signs; const props = makeProps();
   const far = buildFar(city); scene.add(far.group); W.far = far;
   say('Getting poles, wires and carts ready…'); await tick();
-  const clutter = Q.get('clutter') === '0' ? null : await import('./clutter.js').then((m) => m.makeClutter({ meta: city.meta, uniforms })).catch((e) => { console.warn('clutter not loaded:', e.message); return null; });
+  const clutter = Q.get('clutter') === '0' ? null : await import('./clutter.js').then((m) => m.makeClutter({ meta: city.meta, uniforms, W })).catch((e) => { console.warn('clutter not loaded:', e.message); return null; });
   if (clutter) { W.clutter = clutter; W.solids = { hits: (x, z, r) => !!clutter.solids.hit(x, z, r) }; }
 
   // traffic and sound arrive as separate modules; the ride works without them
@@ -89,6 +91,7 @@ export async function extend(ctx) {
     // flyovers over everything else: a dark edge either side of the road
     if (W.fly) { mg.lineCap = 'butt'; for (const pass of [0, 1]) for (const r of seen) { if (!r.h) continue; const f = roads.fly.get(r.id), runs = f ? raisedRuns(f) : []; if (!runs.length) continue; const wd = Math.max(1.5, r.w * k * (r.k <= 1 ? 1 : 0.8)); mg.strokeStyle = pass ? (r.k <= 1 ? '#f2e9cf' : r.k <= 3 ? '#aeb4bc' : '#6d737b') : '#05070a'; mg.lineWidth = pass ? wd : wd + 3; mg.beginPath(); for (const q of runs) for (let i = 0; i < q.length; i += 2) { const [px, py] = tx(q[i], q[i + 1]); if (i) mg.lineTo(px, py); else mg.moveTo(px, py); } mg.stroke(); } mg.lineCap = 'round'; }
     if (W.metro) { mg.strokeStyle = '#a56ad6'; mg.lineWidth = 3; mg.setLineDash([10, 6]); const RR = R + 120; for (let ti = 0; ti < W.metro.tracks.length; ti += 2) { const t = W.metro.tracks[ti]; let on = false; mg.beginPath(); for (const p of t.p) { if (Math.abs(p[0] - bike.x) > RR || Math.abs(p[1] - bike.z) > RR) { on = false; continue; } const [px, py] = tx(p[0], p[1]); if (on) mg.lineTo(px, py); else mg.moveTo(px, py); on = true; } mg.stroke(); } mg.setLineDash([]); }
+    if (W.police && W.police.stars) for (const u of W.police.units) { const [px, py] = tx(u.o.x, u.o.z); mg.fillStyle = (performance.now() / 260 + u.ph) % 1 < 0.5 ? '#ff3b30' : '#3b82ff'; mg.beginPath(); mg.arc(px, py, 8, 0, 7); mg.fill(); }
     mg.fillStyle = '#ffd34d'; mg.beginPath(); mg.moveTo(S / 2, S / 2 - 15); mg.lineTo(S / 2 + 10, S / 2 + 11); mg.lineTo(S / 2, S / 2 + 5); mg.lineTo(S / 2 - 10, S / 2 + 11); mg.closePath(); mg.fill();
     const [nx, ny] = [S / 2 + Math.sin(-bike.h) * (S / 2 - 22), S / 2 - Math.cos(-bike.h) * (S / 2 - 22)]; mg.fillStyle = '#fff'; mg.font = '700 24px sans-serif'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillText('N', nx, ny); mg.restore();
   }
@@ -133,6 +136,9 @@ export async function extend(ctx) {
   const pcard = Q.has('fly') ? null : makePlaceCard({ THREE, scene, hud, near: (x, z, r) => tiles.placesNear(x, z, r, nearBuf), toLatLon: (x, z) => [index.meta.lat0 - z / MZ, index.meta.lon0 + x / MX], blocked: () => state.mode !== 'ride' || !!(bigmap && bigmap.open) || !!bike.sink }); W.placeCard = pcard;
   // hurt, and what comes after it
   const life = makeLife({ W, bike, places: (x, z, r) => tiles.placesNear(x, z, r, []), go: (x, z, then) => { if (!bike.ride.foot) bike.setRide(bike.rideId); jump(x, z, undefined, () => { if (!bike.ride.foot && !bike.ride.heli) bike.getOff(); then(); }); } }); W.life = window.__ride.life = life; bike.onFall = (v) => { life.hurt((v - 7) * 10, bike.x, bike.z, 'fall', 1); };
+  const dogs = clutter ? makeDogs({ scene, W }) : null; W.dogs = window.__ride.dogs = dogs;
+  const police = traffic && people ? makePolice({ scene, W, small: PHONE }) : null; W.police = window.__ride.police = police; const starEl = $('stars'); let starWas = '';
+  const showStars = () => { if (!police || !starEl) return; const k = police.stars + (police.losing ? 'l' : ''); if (k === starWas) return; starWas = k; starEl.hidden = !police.stars; starEl.classList.toggle('losing', police.losing); [...starEl.children].forEach((e, i) => e.classList.toggle('on', i < police.stars)); starEl.setAttribute('aria-label', police.stars + ' of 5 stars: the police are after you'); };
   let held = false;
   if (!Q.has('fly')) state.update = (dt) => {
     dt *= life.slow; life.update(dt / life.slow); if (bigmap && bigmap.open) return; // the ride waits while the map is open
@@ -153,13 +159,14 @@ export async function extend(ctx) {
       { const fx = Math.sin(bike.h), fz = -Math.cos(bike.h), la = (bike.v < 0 ? -1 : 1) * (6 + Math.abs(bike.v) * 0.25), was = held; held = !tiles.ready(bike.x + fx * la, bike.z + fz * la) || !tiles.ready(bike.x, bike.z); if (held && !was) { tiles.stats.held++; if (sayEl) { sayEl.textContent = 'Loading the streets ahead…'; sayEl.hidden = false; clearTimeout(sayT); } } else if (!held && was && sayEl) sayEl.hidden = true; }
       if (!held) bike.update(dt); bike.applyCamera(camera, dt); guns.update(dt); W.blast.quake(camera, dt); state.view = (PHONE ? 1100 : 1500) + Math.min(PHONE ? 300 : 900, up * 8); updateHud(dt); sinkFade(); getInNote(); if (pcard) pcard.update(dt, bike.x, bike.z, bike.h, bike.v, camera);
     }
-    if (clutter) clutter.update(dt, camera); if (W.litter) W.litter.update(camera);
+    if (dogs && state.mode === 'ride') dogs.update(dt, bike, camera); if (clutter) clutter.update(dt, camera); if (W.litter) W.litter.update(camera);
+    if (police && state.mode === 'ride' && !held) { police.update(dt, camera); showStars(); }
     if (traffic) traffic.update(dt, bike, camera);
     if (people.riders && state.mode !== 'intro') { if (!traffic) people.riders.begin(); bike.seatRider(people.riders, camera); }
     people.update(dt, state.mode === 'intro' ? { x: 1e6, z: 1e6 } : bike);
     guns.place(); W.debris.update(dt, camera); W.blast.update(dt, camera);
     if (audio) audio.update(dt, bike, W, traffic);
-    bike.events.length = 0; if (traffic) traffic.events.length = 0; W.blast.events.length = 0; life.events.length = 0;
+    bike.events.length = 0; if (traffic) traffic.events.length = 0; W.blast.events.length = 0; life.events.length = 0; if (clutter && clutter.events) clutter.events.length = 0; if (dogs) dogs.events.length = 0; if (police) police.events.length = 0;
   };
   else { state.onFrame = (dt) => { uniforms.uTime.value += dt; W.metro.update(dt, camera); tiles.update(camera.position.x, camera.position.z, 0, 0, { radius: 1500, budget: 10 }); if (traffic) traffic.update(dt, bike, camera); people.update(dt, bike); if (clutter) clutter.update(dt, camera); if (W.litter) W.litter.update(camera); if (traffic) traffic.events.length = 0; }; bike.group.visible = true; bike.update(0.016); }
   ctx.sunTint && ctx.sunTint();
