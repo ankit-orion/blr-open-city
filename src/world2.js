@@ -24,6 +24,8 @@ import { makePolice } from './police.js';
 import { makeDogs } from './dogs.js';
 import { makeChai } from './chai.js';
 import { makeRidePick } from './ridepick.js';
+import { makeMenu } from './menu.js';
+import { SET, onOpt } from './settings.js';
 
 export async function extend(ctx) {
   const { sunDir, scene, camera, state, city, index, roads, ground, mats, say, tick, sun, Q, canvas } = ctx;
@@ -59,7 +61,6 @@ export async function extend(ctx) {
   window.__ride.tileMs = Math.round(performance.now() - (window.__ride.bootT0 || 0));
   // how much is drawn, and the two buttons that say so (on the opening screen and during the ride)
   const quality = state.graphics = makeQuality({ renderer: ctx.renderer, sun, state, post: window.__ride.post, trees: () => W.trees && W.trees.system.config, Q }); window.__ride.graphics = quality;
-  for (const id of ['gfxCover', 'gfxBtn']) { const b = document.getElementById(id); if (!b) continue; quality.onShow(() => { b.textContent = 'Graphics: ' + quality.label; }); b.addEventListener('click', () => { quality.next(); b.blur(); }); }
   const audio = await import('./audio.js').then((m) => m.makeAudio()).catch((e) => { console.warn('audio not loaded:', e.message); return null; });
 
   window.__ride.audio = audio;
@@ -77,7 +78,7 @@ export async function extend(ctx) {
   if (startAt) bike.place(startAt[0], startAt[1], startAt[2] || 0);
 
   // ---------- on-screen text and the little map ----------
-  const $ = (id) => document.getElementById(id); const hud = $('hud'), elStreet = $('street'), elKn = $('streetKn'), elArea = $('area'), elNear = $('near'), elKmh = $('kmh'), map = $('map'), mg = map.getContext('2d');
+  let kmhWas = -1, mphWas = null; const $ = (id) => document.getElementById(id); const hud = $('hud'), elStreet = $('street'), elKn = $('streetKn'), elArea = $('area'), elNear = $('near'), elKmh = $('kmh'), elUnit = document.querySelector('#speed small'), map = $('map'), mg = map.getContext('2d');
   let hudT = 0, lastStreet = '', lastNear = '', altWas = ''; const elAlt = $('alt');
   // where the rider is, in the map's own words: a named park or campus when inside one, else the nearest suburb or neighbourhood
   const areaAt = (x, z) => { let area = '', ar = 1e9; for (const a of city.named) { const d = Math.hypot(a.x - x, a.z - z); if (d < a.r && a.r < ar) { ar = a.r; area = a.n; } } if (area) return area;
@@ -87,7 +88,7 @@ export async function extend(ctx) {
     return best.n + ' · Bengaluru'; };
   W.areaAt = areaAt;
   function updateHud(dt) {
-    elKmh.textContent = Math.round(Math.abs(bike.v) * 3.6); { const al = bike.ride.heli ? (bike.air.land ? 'Landed' : bike.air.auto ? 'Landing, ' + Math.round(bike.air.alt) + ' m' : Math.round(bike.air.alt) + ' m up') : ''; if (al !== altWas) { altWas = al; elAlt.textContent = al; elAlt.hidden = !al; const ob = $('offBtn'); if (ob) ob.textContent = bike.ride.heli ? (bike.air.land ? 'Get out' : 'Land') : 'In / out'; } } if (bike.dist > 60 && !hud.dataset.q && !bike.ride.heli /* there the keys stay: they are its own */) { hud.dataset.q = 1; $('keys').classList.add('quiet'); } hudT -= dt; if (hudT > 0) return; hudT = 0.12;
+    { const mph = SET.units === 'mph', sp = Math.round(Math.abs(bike.v) * (mph ? 2.23694 : 3.6)); if (sp !== kmhWas) { kmhWas = sp; elKmh.textContent = sp; } if (mph !== mphWas) { mphWas = mph; elUnit.textContent = mph ? 'mph' : 'km/h'; } } { const al = bike.ride.heli ? (bike.air.land ? 'Landed' : bike.air.auto ? 'Landing, ' + Math.round(bike.air.alt) + ' m' : Math.round(bike.air.alt) + ' m up') : ''; if (al !== altWas) { altWas = al; elAlt.textContent = al; elAlt.hidden = !al; const ob = $('offBtn'); if (ob) ob.textContent = bike.ride.heli ? (bike.air.land ? 'Get out' : 'Land') : 'In / out'; } } if (bike.dist > 60 && !hud.dataset.q && !bike.ride.heli /* there the keys stay: they are its own */) { hud.dataset.q = 1; $('keys').classList.add('quiet'); } hudT -= dt; if (hudT > 0) return; hudT = 0.12;
     const n = roads.nearest(bike.x, bike.z, 40, (r) => r.name); const name = n ? n.r.name : ''; if (name !== lastStreet) { lastStreet = name; elStreet.textContent = name || ' '; elKn.textContent = n ? n.r.kn : ''; }
     elArea.textContent = areaAt(bike.x, bike.z);
     let near = '', nd = 85; for (const l of city.landmarks) { const d = Math.hypot(l.x - bike.x, l.z - bike.z); if (d < nd) { nd = d; near = l.n; } } for (const l of city.extra || []) if (Math.hypot(l.x - bike.x, l.z - bike.z) < 110) near = l.n; /* a place added by hand is named first */ if (near !== lastNear) { lastNear = near; elNear.textContent = near ? 'Near ' + near : ''; }
@@ -142,7 +143,7 @@ export async function extend(ctx) {
 
   // the card for the real place being passed (name, what it is, website): see placecard.js
   const MZ = 110574, MX = 111320 * Math.cos((index.meta.lat0 * Math.PI) / 180), nearBuf = [];
-  const pcard = Q.has('fly') ? null : makePlaceCard({ THREE, scene, hud, near: (x, z, r) => tiles.placesNear(x, z, r, nearBuf), toLatLon: (x, z) => [index.meta.lat0 - z / MZ, index.meta.lon0 + x / MX], blocked: () => state.mode !== 'ride' || !!(bigmap && bigmap.open) || !!bike.sink }); W.placeCard = pcard;
+  const pcard = Q.has('fly') ? null : makePlaceCard({ THREE, scene, hud, near: (x, z, r) => tiles.placesNear(x, z, r, nearBuf), toLatLon: (x, z) => [index.meta.lat0 - z / MZ, index.meta.lon0 + x / MX], blocked: () => state.mode !== 'ride' || !SET.cards || !!(bigmap && bigmap.open) || !!bike.sink }); W.placeCard = pcard;
   // hurt, and what comes after it
   const life = makeLife({ W, bike, places: (x, z, r) => tiles.placesNear(x, z, r, []), go: (x, z, then) => { if (!bike.ride.foot) bike.setRide(bike.rideId); jump(x, z, undefined, () => { if (!bike.ride.foot && !bike.ride.heli) bike.getOff(); then(); }); } }); W.life = window.__ride.life = life; bike.onFall = (v) => { life.hurt((v - 7) * 10, bike.x, bike.z, 'fall', 1); };
   const dogs = clutter ? makeDogs({ scene, W }) : null; W.dogs = window.__ride.dogs = dogs;
@@ -150,7 +151,10 @@ export async function extend(ctx) {
   const showStars = () => { if (!police || !starEl) return; const k = police.stars + (police.losing ? 'l' : ''); if (k === starWas) return; starWas = k; starEl.hidden = !police.stars; starEl.classList.toggle('losing', police.losing); [...starEl.children].forEach((e, i) => e.classList.toggle('on', i < police.stars)); starEl.setAttribute('aria-label', police.stars + ' of 5 stars: the police are after you'); };
   const chai = clutter && people ? makeChai({ scene, W, small: PHONE }) : null; W.chai = window.__ride.chai = chai;
   let held = false;
+  const menu = makeMenu({ state, bike, guns, audio, quality, bigmap, picker, chai }); W.menu = window.__ride.menu = menu;
+  if (police) { police.off = !SET.police; onOpt((k, v) => { if (k === 'police') police.off = !v; }); }
   if (!Q.has('fly')) state.update = (dt) => {
+    if (menu && menu.open) return; // everything waits while the menu is up
     dt *= life.slow; life.update(dt / life.slow); if (bigmap && bigmap.open) return; // the ride waits while the map is open
     uniforms.uTime.value += dt; waterTime.value = uniforms.uTime.value; W.metro.update(dt, camera);
     { const fx = Math.sin(bike.h), fz = -Math.cos(bike.h), ride = state.mode === 'ride'; tiles.update(bike.x, bike.z, ride ? fx * bike.v : 0, ride ? fz * bike.v : 0, ride ? { radius: (PHONE || TUNE.level === 'low' ? 950 : 1300) + (bike.y > 25 ? 300 : 0), budget: held ? 30 : 5 } : { radius: 1500, budget: 12 }); }

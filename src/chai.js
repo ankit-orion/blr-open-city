@@ -2,6 +2,7 @@ import { THREE, clamp, damp, wrapPi, hash } from './core.js';
 import { makeSolid } from './physics.js';
 import { standY } from './heli.js';
 import { SUTTA } from './reactions.js';
+import { SET } from './settings.js';
 
 // Chai sutta: a tea stall at the side of the street with its chaiwala. The player pulls over, gets off, walks to it, takes his helmet off and
 // stands there with a glass of tea in one hand and a cigarette in the other (the clip 'sutta' in reactions.js), until he has had enough.
@@ -58,7 +59,7 @@ export function makeChai({ scene, W, small }) {
       if (!bike.ride.foot) stop(); else if (d < 0.3 || (sT > 16 && d < 60)) { bike.x = spot.x; bike.z = spot.z; bike.goal = null; begin(); } else if (!bike.goal) stop(); }
     if (spot && !stage && Math.hypot(spot.cx - bike.x, spot.cz - bike.z) > 130) clearStall();
     // now and then somebody has to say it
-    if (!stage && bike.enabled && !dead) { popT -= dt; if (popT < 0 && !popShown && Math.abs(bike.v) < 14 && !bike.act && !(W.police && W.police.stars) && !(bike.ride.heli && !bike.air.land) && !(W.bigmap && W.bigmap.open)) { popShown = 14; popT = 420; if (pop) { pop.hidden = false; requestAnimationFrame(() => pop.classList.add('on')); } } } if (popShown > 0) { popShown -= dt; if (popShown <= 0) closePop(); } };
+    if (!stage && bike.enabled && !dead) { popT -= dt; if (popT < 0 && SET.chai && !popShown && Math.abs(bike.v) < 14 && !bike.act && !(W.police && W.police.stars) && !(bike.ride.heli && !bike.air.land) && !(W.bigmap && W.bigmap.open)) { popShown = 14; popT = 420; if (pop) { pop.hidden = false; requestAnimationFrame(() => pop.classList.add('on')); } } } if (popShown > 0) { popShown -= dt; if (popShown <= 0) closePop(); } };
   function closePop() { popShown = 0; if (pop && !pop.hidden) { pop.classList.remove('on'); setTimeout(() => { if (!popShown) pop.hidden = true; }, 300); } }
   api.pop = () => { popT = 0; }; api.stop = () => { if (stage === 'smoke') { bike.act = null; finish(); } else if (stage) stop(); }; api.spot = () => spot;
   if (btn) btn.addEventListener('click', () => { btn.blur(); api.go(); }); if (pop) { $('chaiYes').addEventListener('click', (e) => { e.target.blur(); if (!stage) api.go(); }); $('chaiNo').addEventListener('click', (e) => { e.target.blur(); closePop(); }); }

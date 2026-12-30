@@ -1,4 +1,5 @@
 import { THREE, hash, clamp } from './core.js';
+import { SET } from './settings.js';
 
 // Small loose things: broken glass and lamp lenses, chips of paint and plastic, sparks, brass cartridge cases, and puffs of dust or smoke.
 export function makeDebris({ scene, W }) {
@@ -29,7 +30,7 @@ export function makeDebris({ scene, W }) {
     // a bullet hole at (x, y, z) on a surface that faces (nx, ny, nz)
     hole(x, y, z, nx, ny, nz) { if (!nHole || Math.hypot(x - hx, z - hz) > 400) { hx = Math.round(x); hz = Math.round(z); holes.position.set(hx, 0, hz); nHole = 0; } Q.setFromUnitVectors(Z, A.set(nx, ny, nz).normalize()).multiply(QZ.setFromAxisAngle(Z, rnd() * 6.28)); const s = 0.8 + rnd() * 0.5; M.compose(P.set(x - hx + nx * 0.012, y + ny * 0.012, z - hz + nz * 0.012), Q, S.set(s, s, s)); holeI.setMatrixAt(nHole++ % HM, M); holeI.count = Math.min(HM, nHole); holeI.instanceMatrix.needsUpdate = true; }, get holes() { return nHole; },
     // (x, y, z): where the bullet went in, (dx, dz) the way it was going; wall: what is close behind them, { x, y, z, nx, nz }; w: who (a pool spreads under them once they are down)
-    blood(x, y, z, dx, dz, w, wall) { for (let i = 0; i < 5; i++) api.puff(x + dx * 0.1, y + rs() * 0.05, z + dz * 0.1, dx * (0.6 + rnd() * 1.8) + rs() * 0.5, rs() * 0.5, dz * (0.6 + rnd() * 1.8) + rs() * 0.5, 0.05, 0.26, 0.32 + rnd() * 0.2, RED, 0.85);
+    blood(x, y, z, dx, dz, w, wall) { if (!SET.blood) return; for (let i = 0; i < 5; i++) api.puff(x + dx * 0.1, y + rs() * 0.05, z + dz * 0.1, dx * (0.6 + rnd() * 1.8) + rs() * 0.5, rs() * 0.5, dz * (0.6 + rnd() * 1.8) + rs() * 0.5, 0.05, 0.26, 0.32 + rnd() * 0.2, RED, 0.85);
       for (let i = 0; i < 12; i++) { bit(x, y + rs() * 0.06, z, dx * (0.8 + rnd() * 2.6) + rs() * 0.9, 0.3 + rnd() * 1.6, dz * (0.8 + rnd() * 2.6) + rs() * 0.9, 0.008 + rnd() * 0.008, RED, 3); bits[bits.length - 1].drop = i < 5; }
       if (wall) stain(wall.x + wall.nx * 0.014, wall.y, wall.z + wall.nz * 0.014, wall.nx, 0, wall.nz, 0.3 + rnd() * 0.25, 0.6, 0.15); if (w && !bleeding.some((q) => q.w === w)) bleeding.push({ w, t: 0 }); }, get stains() { return stains.length; },
     cases: [], shell(x, y, z, vx, vy, vz) { if (api.cases.length >= 40) api.cases.shift(); api.cases.push({ x, y, z, vx, vy, vz, r: rnd() * 6, w: 18 + rnd() * 20, ax: rs(), ay: rs() * 0.3, az: rs(), t: 0, g: floor(x, z, y), hit: false }); }, landed: [] };

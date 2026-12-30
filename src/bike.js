@@ -10,6 +10,7 @@ import { makeSolid } from './physics.js';
 import { RIDES, GARAGE, makeMotor, fit } from './rides.js';
 import { KIND } from './traffic.js';
 import { flyHeli, heliCamera, freshAir, standY, wallAt, landHeli } from './heli.js';
+import { SET } from './settings.js';
 
 // The ride: its physics, the cycle and rider models, and the two cameras (the rider's eyes, and a chase view).
 // a spring that comes to rest on its target without swinging past it, worked out exactly, so that it moves the same at any number of
@@ -34,7 +35,7 @@ export class Bike {
     addEventListener('keyup', (e) => { this.keys[e.code] = false; }); addEventListener('blur', () => { this.keys = {}; });
     let drag = null;
     el.addEventListener('pointerdown', (e) => { if (!this.enabled || (this.armed && e.pointerType === 'mouse')) return; if (e.pointerType === 'touch' && !this.pad) { this.touch = { id: e.pointerId, x0: e.clientX, x: e.clientX, y0: e.clientY, y: e.clientY }; } else { drag = { x: e.clientX, y: e.clientY }; } el.setPointerCapture(e.pointerId); });
-    el.addEventListener('pointermove', (e) => { if (this.armed && e.pointerType === 'mouse') { const k = 0.0024 * (1 - ((this.zoomBy || 18) > 30 ? 0.82 : 0.5) * (this.gunZoom || 0)); this.lookYaw = clamp(this.lookYaw + clamp(e.movementX || 0, -150, 150) * k, -2.5, 2.5); this.lookPitch = clamp(this.lookPitch - clamp(e.movementY || 0, -150, 150) * k, -0.6, 0.62); return; } if (this.touch && e.pointerId === this.touch.id) { this.touch.x = e.clientX; this.touch.y = e.clientY; } else if (drag) { this.lookYaw = clamp(this.lookYaw + (e.clientX - drag.x) * 0.0045, -2.4, 2.4); this.lookPitch = clamp(this.lookPitch - (e.clientY - drag.y) * 0.0035, -0.9, 0.75); drag.x = e.clientX; drag.y = e.clientY; this.lookIdle = 0; } });
+    el.addEventListener('pointermove', (e) => { if (this.armed && e.pointerType === 'mouse') { const k = 0.0024 * SET.sens * (1 - ((this.zoomBy || 18) > 30 ? 0.82 : 0.5) * (this.gunZoom || 0)); this.lookYaw = clamp(this.lookYaw + clamp(e.movementX || 0, -150, 150) * k, -2.5, 2.5); this.lookPitch = clamp(this.lookPitch - clamp(e.movementY || 0, -150, 150) * k * (SET.invertY ? -1 : 1), -0.6, 0.62); return; } if (this.touch && e.pointerId === this.touch.id) { this.touch.x = e.clientX; this.touch.y = e.clientY; } else if (drag) { this.lookYaw = clamp(this.lookYaw + (e.clientX - drag.x) * 0.0045 * SET.sens, -2.4, 2.4); this.lookPitch = clamp(this.lookPitch - (e.clientY - drag.y) * 0.0035 * SET.sens * (SET.invertY ? -1 : 1), -0.9, 0.75); drag.x = e.clientX; drag.y = e.clientY; this.lookIdle = 0; } });
     const end = (e) => { if (this.touch && e.pointerId === this.touch.id) this.touch = null; drag = null; }; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   }
   // ---------- on foot ----------
@@ -292,7 +293,7 @@ export class Bike {
   // the camera: at the rider's eyes, or following a few metres behind and above
   applyCamera(cam, dt) {
     const sh = Math.sin(this.h), ch = Math.cos(this.h), R = this.ride, C = R.cam, motor = !!R.kind; let fov;
-    if (R.heli) { fov = tallFov(heliCamera(this, cam, dt), cam.aspect); if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = damp(cam.fov, fov, 3, dt); cam.updateProjectionMatrix(); } return; }
+    if (R.heli) { fov = tallFov(heliCamera(this, cam, dt) + SET.fov, cam.aspect); if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = damp(cam.fov, fov, 3, dt); cam.updateProjectionMatrix(); } return; }
     if (this.view === 'tpp') {
       // the chase camera swings round behind the cycle with a little lag; dragging orbits it, and it comes in closer rather than pass through a building
       // It swings round on a spring: it starts late, catches up and settles without swinging past.
@@ -311,7 +312,7 @@ export class Bike {
       const tl = motor ? 0 : (this.turnLook = damp(this.turnLook || 0, this.v > 1 ? clamp((this.yawRate || 0) * 0.14, -0.1, 0.1) : 0, 4, dt)) /* the eyes lead a little into a bend */, rk = motor ? 0 : this.rockA || 0, bob = (motor ? 0 : Math.sin(this.dist * 2.1) * 0.004 * Math.min(1, this.v / 3) + Math.sin(this.crank * 2) * 0.007 * rk) + (motor ? this.heave : this.heave * 0.6) + (R.foot ? this.stepBob(dt) : 0), e = this.eye, cl = Math.cos(this.lean), sl = Math.sin(this.lean), ey = e[1] * cl + e[0] * sl, ex = e[0] * cl - e[1] * sl + Math.sin(this.crank) * 0.012 * rk, ez = e[2];
       cam.position.set(this.x + ex * ch - ez * sh, this.y + ey + bob, this.z + ex * sh + ez * ch); cam.rotation.set(R.pitch + this.lookPitch + (this.slope || 0) * Math.cos(this.lookYaw), -this.h - this.lookYaw - tl, this.lean * (motor && !R.leanMax ? 1 : 0.55), 'YXZ'); fov = R.fov + (motor ? Math.min(14, Math.max(0, this.v) * 0.19) : Math.min(8, this.v * 0.7));
     }
-    fov = tallFov(fov, cam.aspect);
+    fov = tallFov(fov + SET.fov * (1 - (this.gunZoom || 0)), cam.aspect);
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = damp(cam.fov, fov, 3, dt); cam.updateProjectionMatrix(); }
   }
 }

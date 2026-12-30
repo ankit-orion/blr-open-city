@@ -1,4 +1,5 @@
 import { clamp, damp, hash, smooth } from './core.js';
+import { SET, setOpt, onOpt } from './settings.js';
 
 // Sound for the ride. Every sound is a recording listed in /audio/manifest.json; nothing is generated in code.
 // A missing file simply stays silent.
@@ -20,10 +21,10 @@ export async function makeAudio() {
   const shot = (name, vol = 1, pan = 0, rate = 1, wait = 0, cut = 0) => { if (!ctx || !buf[name]) return; const s = ctx.createBufferSource(); s.buffer = buf[name]; s.playbackRate.value = rate; const g = ctx.createGain(); g.gain.value = vol * table[name].gain; const p = ctx.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); if (cut) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; s.connect(f).connect(g); } else s.connect(g); g.connect(p).connect(master); s.start(wait ? ctx.currentTime + wait : 0); };
   const variants = (prefix) => Object.keys(table).filter((k) => k === prefix || k.startsWith(prefix + '_')); const pick = (prefix) => { const v = variants(prefix).filter((k) => buf[k]); return v.length ? v[Math.floor(hash(seed++) * v.length)] : null; };
 
-  function start() { if (started) return; started = true; ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = 0.9; const comp = ctx.createDynamicsCompressor(); master.connect(comp).connect(ctx.destination);
+  function start() { if (started) return; started = true; ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); level(); const comp = ctx.createDynamicsCompressor(); master.connect(comp).connect(ctx.destination);
     const first = ['amb_city', 'amb_side', 'amb_park', 'bike_roll', 'bike_freewheel', 'wind']; first.forEach(load); Object.keys(table).filter((k) => !first.includes(k)).forEach((k, i) => setTimeout(() => load(k), 300 + i * 120)); }
-  let hushed = false; const level = () => { if (master) master.gain.value = muted ? 0 : hushed ? 0.1 : 0.9; };
-  function toggle() { muted = !muted; level(); return muted; }
+  let hushed = false; const level = () => { if (master) master.gain.value = SET.mute ? 0 : (hushed ? 0.11 : 1) * SET.volume; }; onOpt((k) => { if (k === 'volume' || k === 'mute') level(); });
+  function toggle() { setOpt('mute', !SET.mute); return SET.mute; }
   function hush(on) { hushed = !!on; level(); } // quiet while the map is open
 
   // engine voices follow the nearest vehicles

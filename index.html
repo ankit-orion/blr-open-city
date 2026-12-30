@@ -22,12 +22,12 @@
   <div id="getIn" hidden></div>
   <div id="sayNote" hidden></div>
   <div id="focusNote" hidden>The keyboard is not on the ride. Click the picture to keep riding.</div>
-  <button id="viewBtn" type="button" title="Switch between the rider's eyes and the view from behind (V)">View</button>
-  <button id="mapBtn" type="button" title="Open the map and click a place to go there (T)">Map</button>
-  <button id="gfxBtn" type="button" title="How much is drawn: a lower setting runs better on a slow computer">Graphics</button>
-  <button id="rideBtn" type="button" title="Change what you ride (1, 2, 3, 4)">Change ride</button>
+  <button id="viewBtn" type="button" data-k="V" title="Switch between the rider's eyes and the view from behind (V)">View</button>
+  <button id="mapBtn" type="button" data-k="T" title="Open the map and click a place to go there (T)">Map</button>
+  <button id="menuBtn" type="button" data-k="Esc" title="Stop the ride and open the menu: settings, controls, map (Esc)">Menu</button>
+  <button id="rideBtn" type="button" data-k="1-4" title="Change what you ride (1, 2, 3, 4)">Change ride</button>
   <div id="rides" role="dialog" aria-label="Change ride" hidden><div class="tabs"></div><div class="row"></div></div>
-  <button id="chaiBtn" type="button" title="Pull over for a tea and a smoke (B)">Chai Sutta</button>
+  <button id="chaiBtn" type="button" data-k="B" title="Pull over for a tea and a smoke (B)">Chai Sutta</button>
   <div id="chaiPop" role="dialog" aria-label="Chai Sutta" hidden><p>Tired of the traffic? Take a chai sutta break.</p><button id="chaiYes" type="button">Chai Sutta</button><button id="chaiNo" type="button">Not now</button></div>
   <div id="chaiNote" hidden>Smoking is injurious to health</div>
   <div id="pad" hidden>
@@ -51,6 +51,7 @@
   <div class="tip" hidden></div>
   <div class="note" hidden></div>
 </div>
+<div id="menu" role="dialog" aria-modal="true" aria-label="Game menu" hidden></div>
 <div id="hurt" aria-hidden="true"></div>
 <div id="ending" hidden><b></b><span></span></div>
 <div id="fade"></div>
@@ -65,7 +66,7 @@
       <button type="button" role="radio" aria-checked="false" data-ride="heli"><span class="pic"></span><span class="nm">Attack helicopter</span><span class="tp">up to 450 km/h</span><span class="mo">Click again for another</span></button>
     </div>
     <button id="go" disabled>Loading the city…</button>
-    <button id="gfxCover" type="button" title="How much is drawn: a lower setting runs better on a slow computer or phone">Graphics</button>
+    <button id="setCover" type="button" title="Graphics, sound, controls and the rest">Settings</button>
     <p id="credit">Map data © OpenStreetMap contributors. Sky, trees and shop interiors from Poly Haven, materials from ambientCG, sounds from Freesound (all CC0), car crash by RSF_STUDIOS on Pixabay. People from Microsoft Rocketbox (MIT). Shop names are the ones recorded on OpenStreetMap; the signboard designs are not the real ones.</p>
   </div>
   <a id="madeby" href="https://x.com/OrionAnkit" target="_blank" rel="noopener"><img src="/madeby.jpg" alt="" width="64" height="64"><span><small>Made by</small><b>Orion</b><i>@OrionAnkit on X</i></span></a>
