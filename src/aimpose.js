@@ -19,4 +19,20 @@ export function gunAt(out, W, dir, up, side, k) { x1.crossVectors(up, dir).norma
 export const turnTo = (out, from, to) => out.setFromUnitVectors(x1.copy(from).normalize(), x2.copy(to).normalize());
 // a matrix that turns by q about the point `from` and moves that point to `to`
 export function about(out, q, from, to) { out.makeRotationFromQuaternion(q); a.copy(from).applyQuaternion(q); return out.setPosition(to.x - a.x, to.y - a.y, to.z - a.z); }
+// Where the knuckles are. The Rocketbox bodies come with finger bones, but joints.json lists only the big joints and its parents are not to be
+// trusted below the wrist, so the fingers are found from the skin: each finger bone sits where its skin is, and a finger is three of them in a
+// row away from the wrist. Per hand: thumb first, then index to little finger. b: the three bones, j: the joint each turns about, ax: the line a
+// finger curls about (towards the palm), all in the bind pose. Nothing comes back for a hand that is not five fingers of three bones.
+export function fingerJoints(pos, si, sw, sk) { const nb = sk.p.length, acc = new Float64Array(nb * 4), out = {}, n = pos.length / 3;
+  for (let v = 0; v < n; v++) for (let k = 0; k < 4; k++) if (sw[v * 4 + k] > 110) { const o = si[v * 4 + k] * 4; if (o >= acc.length) continue; acc[o] += pos[v * 3]; acc[o + 1] += pos[v * 3 + 1]; acc[o + 2] += pos[v * 3 + 2]; acc[o + 3]++; }
+  const V = (b) => new THREE.Vector3(acc[b * 4] / acc[b * 4 + 3], acc[b * 4 + 1] / acc[b * 4 + 3], acc[b * 4 + 2] / acc[b * 4 + 3]);
+  for (const [L, sd] of [['R', 1], ['L', -1]]) { if (!sk.j[L + 'Hand']) continue; const hb = sk.j[L + 'Hand'][0], F = FINGERS[sd], N = new THREE.Vector3().crossVectors(F, THUMB).multiplyScalar(-sd).normalize() /* the way the palm faces */, wrist = new THREE.Vector3(sk.j[L + 'Hand'][1], sk.j[L + 'Hand'][2], sk.j[L + 'Hand'][3]);
+    const set = []; for (let b = 0; b < nb; b++) { if (b === hb || !acc[b * 4 + 3]) continue; let q = sk.p[b], g = 0; while (q >= 0 && q !== hb && g++ < 8) q = sk.p[q]; if (q === hb) set.push(b); } if (set.length !== 15) continue;
+    const c = {}; for (const b of set) c[b] = V(b); const pairs = [], d = new THREE.Vector3(); for (const x of set) for (const y of set) { if (x === y) continue; d.subVectors(c[y], c[x]); const l = d.length(), along = d.dot(F); if (l < 0.05 && along > 0.008 && along / l > 0.6) pairs.push([l / (along / l), x, y]); } pairs.sort((p, q) => p[0] - q[0]);
+    const next = {}, prev = {}; for (const [, x, y] of pairs) if (next[x] === undefined && prev[y] === undefined) { next[x] = y; prev[y] = x; }
+    const list = []; for (const b of set) if (prev[b] === undefined) { const ch = [b]; while (next[ch[ch.length - 1]] !== undefined) ch.push(next[ch[ch.length - 1]]); list.push(ch); } if (list.length !== 5 || list.some((ch) => ch.length !== 3)) continue;
+    const fs = list.map((b) => { const p = b.map((x) => c[x]), j = [p[0].clone().addScaledVector(d.subVectors(p[1], p[0]), -0.5), p[0].clone().add(p[1]).multiplyScalar(0.5), p[1].clone().add(p[2]).multiplyScalar(0.5)]; return { b, j: j.map((x) => x.toArray()), dir: new THREE.Vector3().subVectors(p[2], p[0]).normalize(), near: p[0].distanceTo(wrist), z: p[0].z }; });
+    const thumb = fs.reduce((p, q) => (q.near < p.near ? q : p)), rest = fs.filter((f) => f !== thumb).sort((p, q) => q.z - p.z); /* in the bind pose the thumbs are to the front */
+    out[L] = [thumb, ...rest].map((f, i) => ({ b: f.b, j: f.j, ax: new THREE.Vector3().crossVectors(f.dir, i ? N : N.clone().addScaledVector(F, 0.8).normalize()).normalize().toArray() })); }
+  return out.R && out.L ? out : null; }
 export { QA };
