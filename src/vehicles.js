@@ -15,7 +15,10 @@
 //   plate     position + normal + uv       number plates, uv into createPlateTexture()
 // plus length / width / height, `wheels` [{x, y, z, radius, width}] and
 // `anchors` (seat and handlebar positions for riders; the supercar also has `eye`, the driver's eye).
-// 'supercar' is the last kind: a low mid-engined two-seater of our own design, also the car the player can drive.
+// 'supercar' is a low mid-engined two-seater of our own design, also a car the player can drive.
+// The kinds after 'cruiser' (wedge, gt, crossover, classic, mpv, luxury, police, sportbike, commuter, escooter) are built in
+// vehicles_more.js from the helpers of this file; each has anchors.seat and anchors.eye, and 'police' also has the middles of
+// the two halves of its roof light bar, anchors.lampR (red, the driver's side) and anchors.lampB (blue).
 // buildPlayerVehicle('supercar' | 'motorbike') returns the same model taken apart (body, each road wheel, the car's
 // steering wheel) so that the wheels can spin and steer: see the comment on that function.
 // At lod 1 chrome, interior and plate are folded into trim and come back null.
@@ -25,8 +28,10 @@
 // there is a real crease. Do not run toCreasedNormals on these.
 
 import * as THREE from 'three';
+import { moreVehicles } from './vehicles_more.js';
 
-export const VEHICLE_KINDS = ['hatch', 'sedan', 'suv', 'auto', 'bus', 'scooter', 'motorbike', 'tempo', 'supercar', 'cruiser'];
+export const VEHICLE_KINDS = ['hatch', 'sedan', 'suv', 'auto', 'bus', 'scooter', 'motorbike', 'tempo', 'supercar', 'cruiser',
+  'wedge', 'gt', 'crossover', 'classic', 'mpv', 'luxury', 'police', 'sportbike', 'commuter', 'escooter']; // from the eleventh on: built in vehicles_more.js
 
 export const VEHICLE_PARTS = [
   { name: 'paint', attributes: ['position', 'normal'], instanceColor: true, lods: [0, 1], material: 'white clearcoat car paint, tinted per instance by the body colour' },
@@ -287,11 +292,12 @@ function partNormals(part) {
 
 // plate atlas: 512 x 512, one 64 px row per kind; a 4:1 plate in the left half, a 2:1 two-line plate after it
 const PLATE_UV = (kind, style) => {
+  if (kind > 9) { const v1 = 1 - (kind - 10) / 8, v0 = v1 - 1 / 8; return style === 'long' ? [1, v0, 1.5, v1] : [1.5, v0, 1.75, v1]; } // the kinds of vehicles_more.js: right of the first 512 px (and below them), the same cells; the texture's own scale (createPlateTexture) brings them in
   if (kind > 8) { kind = 0; style = 'square'; } // the tenth kind (cruiser) has one two-line plate: it takes the two-line cell of row 0, which the hatchback never uses
   const v1 = 1 - kind / 8, v0 = v1 - 1 / 8;
   return style === 'long' ? [0, v0, 0.5, v1] : [0.5, v0, 0.75, v1];
 };
-const PLATE_COMMERCIAL = { auto: true, bus: true, tempo: true };
+const PLATE_COMMERCIAL = { auto: true, bus: true, tempo: true, mpv: true };
 // kinds after the first eight have no row left: one long plate stands on end in the spare right-hand column (see createPlateTexture)
 const PLATE_EXTRA = [[0.75, 1], [0.75, 0], [1, 0], [1, 1]];
 
@@ -389,7 +395,7 @@ function finish(S, kindName, fixedDz) {
 
 // Far-away version: the reduced model with its corners gathered into a coarse grid, so
 // that small parts fall away and the big shapes stay. One part, no lining, opaque glass.
-const FAR_CELL = { hatch: 0.26, sedan: 0.26, suv: 0.27, auto: 0.22, bus: 0.42, scooter: 0.17, motorbike: 0.17, tempo: 0.25, supercar: 0.26 };
+const FAR_CELL = { hatch: 0.26, sedan: 0.26, suv: 0.27, auto: 0.22, bus: 0.42, scooter: 0.17, motorbike: 0.17, tempo: 0.25, supercar: 0.26, wedge: 0.23, gt: 0.24, crossover: 0.26, classic: 0.25, mpv: 0.27, luxury: 0.28, police: 0.27, sportbike: 0.17, commuter: 0.17, escooter: 0.17 };
 const FAR_GLASS = [0.035, 0.045, 0.055];
 function finishFar(S, kindName, dz) {
   const cell = FAR_CELL[kindName] || 0.2, inv = 1 / cell;
@@ -1223,7 +1229,7 @@ function buildCar(S, sp) {
       if (fr.fog !== false) S.add(tube([sd * 0.72 * xr, yFog, zf - 0.02], [sd * 0.72 * xr, yFog, zf + 0.006], 0.038, 0.034, 12, T.gloss, { capB: L.headDim }), 40);
       // projector lamps inside the headlamp housings
       const yL = (rowY(noseH, 'shS') + rowY(noseH, 'belt')) / 2, xL = noseH[R.shM][0], rL = Math.min(0.036, (rowY(noseH, 'belt') - rowY(noseH, 'shS')) * 0.36);
-      for (const fx of [0.64, 0.78]) { const zl = zOf(0) + sp.bulgeF * (1 - fx * fx); S.add(tube([sd * fx * xL, yL, zl - 0.036], [sd * fx * xL, yL, zl - 0.012], rL * 0.9, rL, 10, C.chrome, { capB: L.head }), 45); }
+      for (const fx of [0.64, 0.78]) { const zl = zOf(0) + sp.bulgeF * (1 - fx * fx); if (fr.lamps !== false) S.add(tube([sd * fx * xL, yL, zl - 0.036], [sd * fx * xL, yL, zl - 0.012], rL * 0.9, rL, 10, C.chrome, { capB: L.head }), 45); }
       if (!sp.cabWall && sp.reflectors !== false) {
         const yR = lerp(rowY(tailH, 'lip2'), rowY(tailH, 'clad'), 0.6), xt = tailH[R.mid][0], zr = zOf(Lb) - sp.bulgeR * (1 - 0.7 * 0.7);
         S.add(box(sd * 0.7 * xt, yR, zr - 0.002, 0.13, 0.03, 0.012, L.reflector), 30);
@@ -2912,6 +2918,9 @@ const BUILDERS = {
   tempo: buildTempo,
   supercar: buildSupercar,
   cruiser: buildCruiser,
+  ...moreVehicles({ T, C, L, I, PAINT, GLASS, trim, metal, lamp, cabin, sg, sub, add3, mul, cross, dot, norm, dist, lerp, lerp3, clamp, sq, RAD, key, skey, ell, mk, flip, xf, move, mirrorX, rot,
+    orientAway, orientDir, loft, box, rbox, lathe, tube, bend, pipe, circle, disc, quad, arcStrip, ringXY, ringXZ, ringZY, blobZ, slabX, carWheel, bikeWheel, stationList, archY, fullRing,
+    liner, capGrid, buildCar, stalkMirror, forkSoup, wheelSoup, Soup, lod: () => LOD, split: () => SPLIT }),
 };
 
 const cache = new Map();
@@ -2958,7 +2967,8 @@ export function buildVehicleGeometry(kind, lod = 0) {
 //   anchors        eye (driver's or rider's eye), seat, and gripL / gripR for the motorbike
 //   length, width, widthOverall, height
 // Cached per kind.
-const PLAYER_KINDS = { supercar: true, motorbike: true, cruiser: true, hatch: true, sedan: true, suv: true, auto: true, bus: true, scooter: true, tempo: true }; // any vehicle of the street can be taken
+const PLAYER_KINDS = { supercar: true, motorbike: true, cruiser: true, hatch: true, sedan: true, suv: true, auto: true, bus: true, scooter: true, tempo: true,
+  wedge: true, gt: true, crossover: true, classic: true, mpv: true, luxury: true, police: true, sportbike: true, commuter: true, escooter: true }; // any vehicle of the street can be taken
 const playerCache = new Map();
 export function buildPlayerVehicle(kind) {
   let out = playerCache.get(kind);
@@ -2995,12 +3005,13 @@ export function buildPlayerVehicle(kind) {
 
 // ---------------------------------------------------------------- materials
 // Number plate atlas for the `plate` part (browser only). 512 x 512, one row per kind.
-const PLATE_TEXT = { hatch: 'KA 01 MJ 4821', sedan: 'KA 03 NB 7354', suv: 'KA 05 MX 2290', auto: 'KA 02 AC 6178', bus: 'KA 57 F 3046', scooter: 'KA 04 JT 9163', motorbike: 'KA 51 HE 5507', tempo: 'KA 53 D 8842', supercar: 'KA 01 SC 0007', cruiser: 'KA 01 KH 1947' };
+const PLATE_TEXT = { hatch: 'KA 01 MJ 4821', sedan: 'KA 03 NB 7354', suv: 'KA 05 MX 2290', auto: 'KA 02 AC 6178', bus: 'KA 57 F 3046', scooter: 'KA 04 JT 9163', motorbike: 'KA 51 HE 5507', tempo: 'KA 53 D 8842', supercar: 'KA 01 SC 0007', cruiser: 'KA 01 KH 1947',
+  wedge: 'KA 05 WG 0051', gt: 'KA 04 GR 0812', crossover: 'KA 53 MH 6027', classic: 'KA 02 P 1984', mpv: 'KA 57 A 2618', luxury: 'KA 03 MY 0100', police: 'KA 01 G 5210', sportbike: 'KA 05 LR 3990', commuter: 'KA 41 EB 7416', escooter: 'KA 51 EV 2093' };
 export function createPlateTexture() {
   const c = document.createElement('canvas');
-  c.width = c.height = 512;
+  c.width = 1024; c.height = 640; // the first ten kinds fill the 512 x 512 at the top left; the rest stand to the right of it, a 64 px row each
   const g = c.getContext('2d');
-  g.fillStyle = '#777'; g.fillRect(0, 0, 512, 512);
+  g.fillStyle = '#777'; g.fillRect(0, 0, 1024, 640);
   const draw = (x, y, w, h, text, yellow, twoLine) => {
     g.fillStyle = yellow ? '#f1c21a' : '#f3f3ee'; g.fillRect(x, y, w, h);
     g.strokeStyle = '#101010'; g.lineWidth = 3; g.strokeRect(x + 3.5, y + 3.5, w - 7, h - 7);
@@ -3017,6 +3028,7 @@ export function createPlateTexture() {
     }
   };
   VEHICLE_KINDS.forEach((k, i) => {
+    if (i > 9) { draw(512, (i - 10) * 64, 256, 64, PLATE_TEXT[k], !!PLATE_COMMERCIAL[k], false); draw(768, (i - 10) * 64, 128, 64, PLATE_TEXT[k], !!PLATE_COMMERCIAL[k], true); return; }
     if (i >= 8) {
       // no row left: the ninth kind's long plate stands on end in the spare column on the right, at twice the size (uv: PLATE_EXTRA)
       if (i > 8) { if (i === 9) draw(256, 0, 128, 64, PLATE_TEXT[k], false, true); return; } /* the tenth kind: over row 0's unused two-line cell (see PLATE_UV) */
@@ -3030,6 +3042,7 @@ export function createPlateTexture() {
   });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  t.repeat.set(0.5, 0.8); t.offset.set(0, 0.2); // uv (0, 0) to (1, 1) is the first 512 x 512, as it always was
   return t;
 }
 

@@ -10,8 +10,9 @@
 <script type="module">
 // Standalone look at the vehicle models with the game's lighting and materials.
 // Rendered on demand. From the console: __t.view('auto', 'f34'), __t.lod(1), __t.info().
+// Several pictures at once, three across: __t.grid([['hatch', 'f34', 2.8, 1.3], ['crossover', 'f34', 2.8, 1.3], ['classic', 'r34']], 3).
 // The player's vehicles (buildPlayerVehicle), put back together from their pieces, stand at the end of the row as
-// 'supercar_p', 'motorbike_p' and 'cruiser_p' (its fork turns with the front wheel): __t.view('supercar_p', 'side'), __t.spin(1), __t.steer(0.4), __t.wheel(1.5),
+// 'supercar_p', 'motorbike_p', 'cruiser_p' (its fork turns with the front wheel) and one for each kind of vehicles_more.js ('wedge_p', 'police_p', ...): __t.view('supercar_p', 'side'), __t.spin(1), __t.steer(0.4), __t.wheel(1.5),
 // __t.eye('supercar_p', yawDeg, pitchDeg, fov) looks out from the driver's eye, __t.explode(0.4) pulls the pieces apart.
 import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
@@ -43,12 +44,13 @@ new HDRLoader().load('/sky/sky_2k.hdr', (tex) => {
   window.__t.sky = true; later();
 });
 
-const ground = new THREE.PlaneGeometry(300, 300);
-{ const uv = ground.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 300, uv.getY(i) * 300); }
+const ground = new THREE.PlaneGeometry(600, 600);
+{ const uv = ground.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 600, uv.getY(i) * 600); }
 const gm = new THREE.Mesh(ground, surface('asphalt030', { size: 4, color: 0x8f8d8a }));
 gm.rotation.x = -Math.PI / 2; gm.receiveShadow = true; scene.add(gm);
 
-const COLORS = { hatch: 0x9a1f1f, sedan: 0xc9cccf, suv: 0xf2f2f0, auto: 0x1f6a2e, bus: 0x2f5fa8, scooter: 0x1f6f7a, motorbike: 0x1c1d20, tempo: 0xf0f0ee, supercar: 0xb3160f, cruiser: 0x0a0a0c };
+const COLORS = { hatch: 0x9a1f1f, sedan: 0xc9cccf, suv: 0xf2f2f0, auto: 0x1f6a2e, bus: 0x2f5fa8, scooter: 0x1f6f7a, motorbike: 0x1c1d20, tempo: 0xf0f0ee, supercar: 0xb3160f, cruiser: 0x0a0a0c,
+  wedge: 0xe0a800, gt: 0x0f3d2e, crossover: 0xb5471b, classic: 0x9fb4a8, mpv: 0xf2f2f0, luxury: 0x10131a, police: 0xf4f4f2, sportbike: 0x0c3fa8, commuter: 0x14151a, escooter: 0xe8e8e4 };
 const mats = V.createVehicleMaterials();
 const oldGlass = new THREE.MeshStandardMaterial({ color: 0x27323a, roughness: 0.04, metalness: 1, envMapIntensity: 1.5 });
 const group = new THREE.Group(); scene.add(group);
@@ -81,7 +83,7 @@ function build(lod = 0) {
     group.add(obj);
   });
   // the player's vehicles, put together from their pieces
-  for (const kind of ['supercar', 'motorbike', 'cruiser']) {
+  for (const kind of ['supercar', 'motorbike', 'cruiser', ...V.VEHICLE_KINDS.slice(10)]) {
     let P; try { P = V.buildPlayerVehicle(kind); } catch (e) { console.error('player ' + kind, e); continue; }
     const obj = new THREE.Group(), id = kind + '_p';
     const meshes = (parts, parent) => {
@@ -131,14 +133,14 @@ function set(px, py, pz, tx, ty, tz, fov) {
   render();
 }
 // views: f34, r34 (kerb side), f34r, r34r (driver side), side, sideR, front, rear, top
-function view(kind, name = 'f34', dist = 4.2, eye = 1.6) {
+function view(kind, name = 'f34', dist = 4.2, eye = 1.6, fov = 68) {
   const p = place[kind], H = p.g.height, L = p.g.length;
   const A = { f34: [0.72, 0.7], r34: [0.72, -0.7], f34r: [-0.72, 0.7], r34r: [-0.72, -0.7], side: [1, 0], sideR: [-1, 0], front: [0, 1], rear: [0, -1], f14: [0.4, 0.92], r14: [0.4, -0.92] }[name];
   const ty = Math.min(H * 0.5, 0.9);
-  if (name === 'top') return set(p.x + 0.01, Math.max(5, L * 0.9), 0.4, p.x, 0, 0, 68);
+  if (name === 'top') return set(p.x + 0.01, Math.max(5, L * 0.9), 0.4, p.x, 0, 0, fov);
   const r = dist + (Math.abs(A[1]) > 0.5 ? L / 2 : p.g.width / 2) * 0.55;
   log.textContent = `${kind}  ${name}  lod ${curLod}`;
-  return set(p.x + A[0] * r, eye, A[1] * r, p.x, ty, 0, 68);
+  return set(p.x + A[0] * r, eye, A[1] * r, p.x, ty, 0, fov);
 }
 // four views of one kind in one picture: front 3/4 (kerb side), rear 3/4 (driver side), side, above
 function sheet(kind, dist = 4, eye = 1.6) {
@@ -158,6 +160,18 @@ function sheet(kind, dist = 4, eye = 1.6) {
   renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   log.textContent = `${kind}  sheet  lod ${curLod}  dist ${dist}`;
+}
+// many pictures at once: grid([['mpv', 'f34', 3.6, 1.6], ...], columns)
+function grid(list, cols = 2) {
+  const n = Math.ceil(list.length / cols), w = innerWidth / cols, h = innerHeight / n;
+  renderer.setScissorTest(true);
+  list.forEach(([kind, name = 'f34', dist = 3.6, eyeH = 1.5, fov = 50], i) => {
+    renderer.setViewport((i % cols) * w, innerHeight - (Math.floor(i / cols) + 1) * h, w, h); renderer.setScissor((i % cols) * w, innerHeight - (Math.floor(i / cols) + 1) * h, w, h);
+    camera.aspect = w / h; camera.fov = fov; camera.updateProjectionMatrix(); view(kind, name, dist, eyeH, fov);
+  });
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight; camera.fov = 68; camera.updateProjectionMatrix();
+  log.textContent = list.map((q) => q[0] + ' ' + (q[1] || 'f34')).join(' | ');
 }
 function info() {
   const out = {};
@@ -190,7 +204,7 @@ function eye(kind, yaw = 0, pitch = 0, fov = 70, near = 0.08) {
 }
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); later(); });
 window.__t = {
-  THREE, scene, camera, renderer, mats, place, set, view, sheet, info, render, spin, steer, wheel, explode, eye, V,
+  THREE, scene, camera, renderer, mats, place, set, view, sheet, grid, info, render, spin, steer, wheel, explode, eye, V,
   buildMs: build(0),
   lod: (n) => { const ms = build(n); render(); return ms; },
   glass: (mode) => { glassMode = mode; build(curLod); render(); },
