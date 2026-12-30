@@ -1,17 +1,18 @@
 import { THREE, clamp, damp, lerp, pip, wrapPi } from './core.js';
 import { KERB } from './ground.js';
 import { buildHeli, HELI } from './helimodel.js';
+import { buildGunship, GUNSHIP } from './gunship.js';
 import { charred } from './rides.js';
 
 // Flying: the helicopter as something to ride (what bike.js asks of any motor), how it flies, what it runs into, and its camera.
 // b is the ride (bike.js). b.x, b.z, b.y: the middle of the skids; b.h: its heading; b.air: speeds in the world (m/s, vy up), attitude (pitch + nose
 // up, roll + to the right) and how whole it still is (hp, 100 to 0). The rotor makes the only force there is: tipping the machine tips the force.
-const G = 9.81, OMEGA = 41; // the main rotor's full speed, radians a second (390 turns a minute)
+const G = 9.81; // each machine's own numbers (its size, its feet, its rotor's full speed) come with its model, as P
 const RING = Array.from({ length: 16 }, (_, k) => [Math.cos((k * Math.PI) / 8), Math.sin((k * Math.PI) / 8)]);
 
-export function makeHeliMotor(M, small) {
-  const H = buildHeli(M, small), s = HELI.seat, e = HELI.eye; let n = 0, ang = 0, tang = 0, panelT = 0, solid = true, broken = false, beat = 0;
-  const api = { root: H.root, turn: H.turn, bodyG: H.body, H, seat: new THREE.Vector3(...s), eye: [-e[0], e[1], -e[2]], length: 9.9, width: 2.3, height: 3.2, wheelbase: 0, rearB: 0, dents: [], hurt() { return false; }, hp: 100, shot: 0, flat: [], flatN: 0, char(on) { if (on) { api.whole(false); api.n = 0; } charred(H.root, on); }, mend() { charred(H.root, false); api.whole(true); }, dress() {}, color: () => 0xffffff, window() {}, pose() {}, clear(on) { H.pane.visible = !on; },
+export function makeHeliMotor(M, small, kind) {
+  const K = kind === 'gunship' ? GUNSHIP : HELI, H = (kind === 'gunship' ? buildGunship : buildHeli)(M, small), s = K.seat, e = K.eye, P = K.spec, OMEGA = P.omega; let n = 0, ang = 0, tang = 0, panelT = 0, solid = true, broken = false, beat = 0;
+  const api = { spec: P, root: H.root, turn: H.turn, bodyG: H.body, H, seat: new THREE.Vector3(...s), eye: [-e[0], e[1], -e[2]], length: P.length, shown: P.length > 12 ? 11.5 : 0 /* the length that fills its picture: the blades may run out of it */, width: P.width, height: P.height, wheelbase: 0, rearB: 0, dents: [], hurt() { return false; }, hp: 100, shot: 0, flat: [], flatN: 0, char(on) { if (on) { api.whole(false); api.n = 0; } charred(H.root, on); }, mend() { charred(H.root, false); api.whole(true); }, dress() {}, color: () => 0xffffff, window() {}, pose() {}, clear(on) { H.pane.visible = !on; },
     get n() { return n; }, set n(v) { n = v; },
     // the blades fly off when it has hit something hard, and are there again when it is made new
     whole(on) { broken = !on; for (const q of [...H.blades, ...H.tblades]) q.visible = on; if (!on) H.disc.visible = H.tdisc.visible = false; },
@@ -40,10 +41,10 @@ function touches(W, x, z, rad, y0, y1) {
   if (W.fly && W.fly.count) { const d = W.fly.surface(x, z, 40); if (d > y0 + 0.9 && d - 1.9 < y1) return true; }
   return false; }
 
-const EV = { x: 0, z: 0 };
+const MID = [0, 0];
 // ---------- one step of flight ----------
 export function flyHeli(b, dt) {
-  const A = b.air, k = b.keys, W = b.ctx, mo = b.motor, t = b.touch, on = b.enabled && !A.lost && !b.sink;
+  const A = b.air, k = b.keys, W = b.ctx, mo = b.motor, P = mo.spec, t = b.touch, on = b.enabled && !A.lost && !b.sink;
   let f = on ? (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) : 0, s = on ? (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) : 0, q = on ? (k.KeyE ? 1 : 0) - (k.KeyQ ? 1 : 0) : 0, up = on ? (k.Space ? 1 : 0) - (k.ShiftLeft || k.ShiftRight || k.KeyC === 2 ? 1 : 0) : 0; if (t && on) { s = clamp((t.x - t.x0) / 90, -1, 1); f = clamp((t.y0 - t.y) / 90, -1, 1); }
   const n = mo.n, lift = n * n, sh = Math.sin(b.h), ch = Math.cos(b.h), vf = A.vx * sh - A.vz * ch, vr = A.vx * ch + A.vz * sh, sp = Math.hypot(A.vx, A.vz), flying = n > 0.86 && !A.lost;
   // ---------- how it is held: the keys ask for a tilt; let go, it brakes itself to a hover ----------
@@ -53,7 +54,7 @@ export function flyHeli(b, dt) {
   // ---------- forces ----------
   const boost = 1.75, ax0 = -Math.tan(clamp(A.pitch, -0.7, 0.7)) * G * boost * lift, ar0 = Math.tan(clamp(A.roll, -1.1, 1.1)) * G * boost * lift; let af = ax0, ar = ar0;
   // the air holds it back, sideways far more than nose first (the long tail), which also swings the nose round to where it is going
-  af -= vf * Math.abs(vf) * 0.00155 + vf * 0.03; ar -= vr * Math.abs(vr) * 0.012 + vr * (0.12 + 0.55 * quick); const side = quick > 0.2 ? (ar0 / Math.max(sp, 14)) * quick : 0;
+  af -= vf * Math.abs(vf) * P.drag + vf * 0.03; ar -= vr * Math.abs(vr) * 0.012 + vr * (0.12 + 0.55 * quick); const side = quick > 0.2 ? (ar0 / Math.max(sp, 14)) * quick : 0;
   A.yaw = damp(A.yaw, A.land && n < 0.9 ? 0 : wantY + side + clamp(vr * 0.02, -0.3, 0.3) * quick, 4.2, dt); if (!A.land || n > 0.9) b.h = wrapPi(b.h + A.yaw * dt * (A.land ? 0 : 1));
   if (!A.land) { A.vx += (sh * af + ch * ar) * dt; A.vz += (-ch * af + sh * ar) * dt; }
   // up and down: the lever asks for a climb, let go it holds its height. Close to the ground it comes down gently and rides on its own cushion of air
@@ -66,30 +67,30 @@ export function flyHeli(b, dt) {
   const dist = Math.hypot(A.vx, A.vy, A.vz) * dt, ns = Math.max(1, Math.min(10, Math.ceil(dist / 0.7))), d = dt / ns; let bang = 0, blade = false, nx = 0, nz = 0; A.hitT -= dt; const B = W.meta.bound;
   for (let i = 0; i < ns; i++) { const ox = b.x, oz = b.z, oy = b.y; b.x = clamp(b.x + A.vx * d, B.x0 + 32, B.x1 - 32); b.z = clamp(b.z + A.vz * d, B.z0 + 32, B.z1 - 32); b.y = Math.min(b.y + A.vy * d, 520);
     // what is under it: the highest of what is beneath its skids and its middle
-    let fl = -1; const s0 = Math.sin(b.h), c0 = Math.cos(b.h); for (const [r, a] of [[0, 0], [1, 1.6], [-1, 1.6], [1, -1], [-1, -1]]) fl = Math.max(fl, standY(W, b.x + c0 * r + s0 * a, b.z + s0 * r - c0 * a, oy)); if (W.traffic && fl < b.y && b.y < fl + 1.9 && W.traffic.hits(b.x, b.z, 1.1, b.y)) fl = Math.max(fl, Math.min(b.y, fl + 1.55)); A.floor = fl;
-    if (b.y <= fl) { const v = -A.vy; b.y = fl; if (!A.land) { if (v > 4.2) bang = Math.max(bang, v * 1.6); else if (v > 1.4) b.events.push('kerb'); if (v > 5.5 || A.lost || Math.abs(A.roll) > 0.6 || Math.abs(A.pitch) > 0.6) bang = Math.max(bang, A.lost ? 99 : v * 4); { const run = Math.hypot(A.vx, A.vz); if (run > 7) bang = Math.max(bang, run > 27 ? 99 : (run - 4) * 0.6); } /* put down while still flying along */ A.land = !A.lost; } A.vy = Math.max(0, A.vy); }
+    let fl = -1; const s0 = Math.sin(b.h), c0 = Math.cos(b.h); for (const [r, a] of [MID, ...P.feet]) fl = Math.max(fl, standY(W, b.x + c0 * r + s0 * a, b.z + s0 * r - c0 * a, oy)); if (W.traffic && fl < b.y && b.y < fl + 1.9 && W.traffic.hits(b.x, b.z, 1.1, b.y)) fl = Math.max(fl, Math.min(b.y, fl + 1.55)); A.floor = fl;
+    if (b.y <= fl) { const v = -A.vy; b.y = fl; if (!A.land) { if (v > 4.2) bang = Math.max(bang, v * 1.6); else if (v > 1.4) b.events.push('kerb'); if (v > 5.5 || A.lost || Math.abs(A.roll) > 0.6 || Math.abs(A.pitch) > 0.6) bang = Math.max(bang, A.lost ? 99 : v * 4); { const run = Math.hypot(A.vx, A.vz); const ok = P.wheels ? 26 : 7; if (run > ok) bang = Math.max(bang, run > ok + 20 ? 99 : (run - ok + 3) * 0.6); } /* put down while still flying along */ A.land = !A.lost; } A.vy = Math.max(0, A.vy); }
     // the body, the nose, the tail and the sweep of the blades against whatever stands there
-    if (b.y < 190) { let hit = null; for (const [a, r, y0, y1, bl] of [[1.2, 1.15, 0.4, 2.3, 0], [2.9, 0.4, 0.8, 1.6, 0], [-3.4, 0.35, 1.4, 2, 0], [-6.1, 0.5, 1, 3, 0], [0, 4.9, 3.0, 3.3, 1]]) if (touches(W, b.x + s0 * a, b.z - c0 * a, r, b.y + y0, b.y + y1)) { hit = [a, r, y0, y1, bl]; break; }
+    if (b.y < 190) { let hit = null; for (const [a, r, y0, y1, bl] of P.posts) if (touches(W, b.x + s0 * a, b.z - c0 * a, r, b.y + y0, b.y + y1)) { hit = [a, r, y0, y1, bl]; break; }
       if (hit) { let mx = 0, mz = 0, got = false; for (let ring = 1; ring <= 12 && !got; ring++) { const e = ring * 0.35; for (const [u, v] of RING) if (!touches(W, b.x + s0 * hit[0] + u * e, b.z - c0 * hit[0] + v * e, hit[1], b.y + hit[2], b.y + hit[3])) { mx += u; mz += v; got = true; } } const l = Math.hypot(mx, mz);
         if (got && l > 0.01) { nx = mx / l; nz = mz / l; const vn = A.vx * nx + A.vz * nz; b.x = ox + nx * 0.14; b.z = oz + nz * 0.14; if (vn < 0) { A.vx -= 1.35 * vn * nx; A.vz -= 1.35 * vn * nz; bang = Math.max(bang, -vn); if (hit[4]) blade = true; } A.vx *= 0.96; A.vz *= 0.96; } else { b.x = ox; b.z = oz; b.y = Math.max(fl, oy); bang = Math.max(bang, Math.hypot(A.vx, A.vz) * 0.6); A.vx *= -0.3; A.vz *= -0.3; if (hit[4]) blade = true; } } } }
   // ---------- knocks ----------
-  if (blade && n > 0.3 && W.debris) { const a = Math.atan2(-nz, -nx), x = b.x + Math.cos(a) * 5.1, z2 = b.z + Math.sin(a) * 5.1; W.debris.sparks(x, b.y + 3.1, z2, -nz * 9, nx * 9, 7, 3); W.debris.puff(x, b.y + 3.1, z2, nx, 0.4, nz, 0.5, 2, 1.1, [0.6, 0.57, 0.52], 0.5); }
-  if (bang > 1.2 && A.hitT <= 0) { A.hitT = 0.22; A.hp -= (blade ? 5 : 0) + (bang > 3 ? bang * bang * 0.075 + bang * 0.4 : 0); b.hitDv = bang; b.events.push('crash'); A.shake = clamp(bang / 9, 0.2, 1.6); A.rv += (nx * ch + nz * sh) * clamp(bang * 0.12, 0, 1.6); A.pv += clamp(bang * 0.05, 0, 0.6); if (W.debris && bang > 4) W.debris.shards(b.x - nx * 1.4, b.y + 1.4, b.z - nz * 1.4, A.vx * 0.4, A.vz * 0.4, Math.round(6 + bang * 2), [0.8, 0.81, 0.83], 0.05); }
+  if (blade && n > 0.3 && W.debris) { const a = Math.atan2(-nz, -nx), x = b.x + Math.cos(a) * P.blade[0], z2 = b.z + Math.sin(a) * P.blade[0]; W.debris.sparks(x, b.y + P.blade[1], z2, -nz * 9, nx * 9, 7, 3); W.debris.puff(x, b.y + P.blade[1], z2, nx, 0.4, nz, 0.5, 2, 1.1, [0.6, 0.57, 0.52], 0.5); }
+  if (bang > 1.2 && A.hitT <= 0) { A.hitT = 0.22; A.hp -= ((blade ? 5 : 0) + (bang > 3 ? bang * bang * 0.075 + bang * 0.4 : 0)) * (bang > 60 ? 1 : P.tough); b.hitDv = bang; b.events.push('crash'); A.shake = clamp(bang / 9, 0.2, 1.6); A.rv += (nx * ch + nz * sh) * clamp(bang * 0.12, 0, 1.6); A.pv += clamp(bang * 0.05, 0, 0.6); if (W.debris && bang > 4) W.debris.shards(b.x - nx * 1.4, b.y + 1.4, b.z - nz * 1.4, A.vx * 0.4, A.vz * 0.4, Math.round(6 + bang * 2), [0.8, 0.81, 0.83], 0.05); }
   // the blades are deadly to anybody they reach, and so is the machine coming down on them
-  if (b.y < 1.7 && W.people && W.people.strike && (sp > 2 || A.vy < -2)) { const c = W.people.strike(b.x + sh * 0.8, b.z - ch * 0.8, 1.25, A.vx, A.vz, 12); if (c) { b.manV = Math.max(sp, 4); b.events.push('person'); } }
+  if (b.y < 1.7 && W.people && W.people.strike && (sp > 2 || A.vy < -2)) { const c = W.people.strike(b.x + sh * P.strike[0], b.z - ch * P.strike[0], P.strike[1], A.vx, A.vz, 12); if (c) { b.manV = Math.max(sp, 4); b.events.push('person'); } }
   if (A.hp <= 0 && !A.lost && !b.sink) { A.lost = 0.001; if (b.say) b.say('It is going down!'); }
   if ((A.lost && (A.land || b.y <= A.floor + 0.05) && A.lost > 0.02) || A.hp < -60) { A.boom = true; }
   // smoke when it is badly hurt
-  A.smoke = (A.smoke || 0) - dt; if (A.hp < 45 && A.smoke <= 0 && W.debris) { A.smoke = A.hp < 20 ? 0.05 : 0.1; const dk = A.hp < 20 ? 0.06 : 0.3; W.debris.puff(b.x - sh * 1.9, b.y + 2.6, b.z + ch * 1.9, A.vx * 0.5, 1.2, A.vz * 0.5, 0.5, 2.6, 1.7, [dk, dk, dk], 0.6); }
+  A.smoke = (A.smoke || 0) - dt; if (A.hp < 45 && A.smoke <= 0 && W.debris) { A.smoke = A.hp < 20 ? 0.05 : 0.1; const dk = A.hp < 20 ? 0.06 : 0.3; W.debris.puff(b.x - sh * P.smoke[0], b.y + P.smoke[1], b.z + ch * P.smoke[0], A.vx * 0.5, 1.2, A.vz * 0.5, 0.5, 2.6, 1.7, [dk, dk, dk], 0.6); }
   // dust thrown out from under it
-  A.dust = (A.dust || 0) - dt; const gh = b.y - A.floor; if (n > 0.6 && gh < 9 && A.dust <= 0 && W.debris && A.floor > -0.2) { A.dust = 0.05 + gh * 0.012; const a = Math.random() * 6.283, r = 2.6 + Math.random() * 3.5, v = (5 + Math.random() * 5) * (1 - gh / 11) * n; W.debris.puff(b.x + Math.cos(a) * r, A.floor + 0.25, b.z + Math.sin(a) * r, Math.cos(a) * v, 0.35, Math.sin(a) * v, 0.8, 3.4, 1.5, [0.62, 0.56, 0.47], 0.34 * (1 - gh / 9.5)); }
+  A.dust = (A.dust || 0) - dt; const gh = b.y - A.floor; if (n > 0.6 && gh < 9 && A.dust <= 0 && W.debris && A.floor > -0.2) { A.dust = 0.05 + gh * 0.012; const a = Math.random() * 6.283, r = P.dust + Math.random() * 3.5, v = (5 + Math.random() * 5) * (1 - gh / 11) * n; W.debris.puff(b.x + Math.cos(a) * r, A.floor + 0.25, b.z + Math.sin(a) * r, Math.cos(a) * v, 0.35, Math.sin(a) * v, 0.8, 3.4, 1.5, [0.62, 0.56, 0.47], 0.34 * (1 - gh / 9.5)); }
   if (W.ground.inWater && b.y < 0 && W.ground.inWater(b.x, b.z) && A.floor < 0 && !b.sink) { b.sink = { t: 0, v: sp }; b.events.push('splash'); }
   if (b.sink) { const q2 = b.sink; q2.t += dt; A.vx *= Math.exp(-2.5 * dt); A.vz *= Math.exp(-2.5 * dt); b.y -= 0.9 * dt; A.floor = -9; A.on = false; if (q2.t > 2.7 && !q2.done) { q2.done = true; if (b.onSunk) b.onSunk(); } }
-  if (A.land) { const run = Math.hypot(A.vx, A.vz), e = run > 0.01 ? Math.max(0, run - (6.5 + run * 0.25) * dt) / run : 0; /* on its skids, scraping to a stop */ if (run > 3 && W.debris) { A.scrape = (A.scrape || 0) + dt * run; while (A.scrape > 1.2) { A.scrape -= 1.2; const s2 = Math.random() < 0.5 ? -0.95 : 0.95; W.debris.sparks(b.x + ch * s2, b.y + 0.06, b.z + sh * s2, A.vx * 0.5, A.vz * 0.5, 3, 1); } A.shake = Math.max(A.shake, Math.min(0.5, run * 0.03)); } A.vx *= e; A.vz *= e; A.pitch = damp(A.pitch, 0, 6, dt); A.roll = damp(A.roll, 0, 6, dt); A.pv = A.rv = 0; }
+  if (A.land) { const run = Math.hypot(A.vx, A.vz), e = run > 0.01 ? Math.max(0, run - (P.wheels ? 1.6 + run * 0.1 : 6.5 + run * 0.25) * dt) / run : 0; /* on its skids, scraping to a stop, or rolling on its wheels */ if (run > 3 && W.debris && !P.wheels) { A.scrape = (A.scrape || 0) + dt * run; while (A.scrape > 1.2) { A.scrape -= 1.2; const s2 = Math.random() < 0.5 ? -0.95 : 0.95; W.debris.sparks(b.x + ch * s2, b.y + 0.06, b.z + sh * s2, A.vx * 0.5, A.vz * 0.5, 3, 1); } A.shake = Math.max(A.shake, Math.min(0.5, run * 0.03)); } A.vx *= e; A.vz *= e; A.pitch = damp(A.pitch, 0, 6, dt); A.roll = damp(A.roll, 0, 6, dt); A.pv = A.rv = 0; }
   // ---------- what the rest of the ride reads ----------
   A.alt = Math.max(0, b.y - Math.min(A.floor, standY(W, b.x, b.z, 0.5))); A.shake = damp(A.shake, 0, 5, dt); b.v = Math.abs(vf) > 0.05 ? vf : 0; b.dist += sp * dt; b.targetY = b.y; b.yawRate = A.yaw; b.throttle = A.torque; b.rev = n; b.steer = b.lean = b.bump = b.slope = b.pedal = b.braking = b.stun = 0; b.slx = b.slz = b.spin = 0; b.reversing = vf < -0.3;
   b.lookIdle += dt; if (b.lookIdle > 1.6) { b.lookYaw = damp(b.lookYaw, 0, 2.2, dt); b.lookPitch = damp(b.lookPitch, 0, 2.2, dt); }
-  const g = b.group; g.position.set(b.x, b.y, b.z); g.rotation.set(0, -b.h, 0, 'YXZ'); const R = mo.root, tq = n > 0.3 ? (Math.sin(A.dust * 90 + b.dist) * 0.0012 + Math.sin(performance.now() * 0.047) * 0.0011) * n : 0; /* the shiver of a running machine */ R.rotation.set(A.pitch + tq, 0, -A.roll, 'YXZ'); R.position.set(-1.6 * Math.sin(-A.roll) * (A.land ? 0 : 1), A.land ? 0 : 1.6 * (1 - Math.cos(A.roll) * Math.cos(A.pitch)), 1.6 * Math.sin(-A.pitch) * (A.land ? 0 : 1));
+  const g = b.group; g.position.set(b.x, b.y, b.z); g.rotation.set(0, -b.h, 0, 'YXZ'); const R = mo.root, tq = n > 0.3 ? (Math.sin(A.dust * 90 + b.dist) * 0.0012 + Math.sin(performance.now() * 0.047) * 0.0011) * n : 0; /* the shiver of a running machine */ R.rotation.set(A.pitch + tq, 0, -A.roll, 'YXZ'); R.position.set(-P.pivot * Math.sin(-A.roll) * (A.land ? 0 : 1), A.land ? 0 : P.pivot * (1 - Math.cos(A.roll) * Math.cos(A.pitch)), P.pivot * Math.sin(-A.pitch) * (A.land ? 0 : 1));
   A.sp = damp(A.sp, f, 8, dt); A.sr = damp(A.sr, s || q, 8, dt); A.up = damp(A.up, up, 6, dt); S.roll = A.roll; S.pitch = A.pitch; S.kmh = sp * 3.6; S.alt = A.alt; S.head = ((b.h * 57.2958) % 360 + 360) % 360; S.vs = A.vy; S.torque = A.torque; S.sp = A.sp; S.sr = A.sr; S.up = A.up; S.warn = A.hp < 30 ? 'ENGINE FIRE' : A.hp < 60 ? 'CHECK ENGINE' : n < 0.86 && !A.land ? 'LOW ROTOR' : '';
   mo.tick(dt, A.on && !A.lost && !b.sink, S, b.view !== 'tpp');
 }
@@ -100,8 +101,8 @@ const E = new THREE.Euler(0, 0, 0, 'YXZ'), V = new THREE.Vector3(), O = new THRE
 export function heliCamera(b, cam, dt) {
   const A = b.air, W = b.ctx, sp = Math.hypot(A.vx, A.vz), j = A.shake * 0.1, jx = Math.sin(performance.now() * 0.071) * j, jy = Math.sin(performance.now() * 0.083) * j; let fov;
   if (b.view === 'tpp') { if (b.camYaw === null) b.camYaw = b.h; b.camYaw = wrapPi(b.camYaw + wrapPi(b.h - b.camYaw) * Math.min(1, 2.6 * dt));
-    const yaw = b.camYaw + b.lookYaw, pt = clamp(0.24 - b.lookPitch * 0.9 - clamp(A.vy * 0.01, -0.12, 0.12), -0.3, 1.2), sy = Math.sin(yaw), cy = Math.cos(yaw), cp = Math.cos(pt), sn = Math.sin(pt), want = 13.5 + sp * 0.05, fy = b.y + 2.2; let d = want;
-    for (let i = 1; i <= 12; i++) { const t = (want * i) / 12, y = fy + sn * t; if (wallAt(W, b.x - sy * cp * t, b.z + cy * cp * t, y - 0.4) || y < standY(W, b.x - sy * cp * t, b.z + cy * cp * t, y, 0) + 0.3) { d = Math.max(4.5, (want * (i - 1)) / 12 - 0.4); break; } }
+    const yaw = b.camYaw + b.lookYaw, pt = clamp(0.24 - b.lookPitch * 0.9 - clamp(A.vy * 0.01, -0.12, 0.12), -0.3, 1.2), sy = Math.sin(yaw), cy = Math.cos(yaw), cp = Math.cos(pt), sn = Math.sin(pt), C = b.motor.spec.cam, want = C[0] + sp * 0.05, fy = b.y + C[1]; let d = want;
+    for (let i = 1; i <= 12; i++) { const t = (want * i) / 12, y = fy + sn * t; if (wallAt(W, b.x - sy * cp * t, b.z + cy * cp * t, y - 0.4) || y < standY(W, b.x - sy * cp * t, b.z + cy * cp * t, y, 0) + 0.3) { d = Math.max(C[2], (want * (i - 1)) / 12 - 0.4); break; } }
     b.camDist = d < b.camDist ? damp(b.camDist, d, 14, dt) : damp(b.camDist, d, 2, dt); d = b.camDist; const cx = b.x - sy * cp * d, cz = b.z + cy * cp * d; cam.position.set(cx + jx, Math.max(fy + sn * d + 0.7, standY(W, cx, cz, fy + sn * d + 0.7, 0) + 0.5) + jy, cz); cam.up.set(0, 1, 0); cam.lookAt(b.x + sy * 5, fy + 0.7, b.z - cy * 5); fov = 58 + Math.min(12, sp * 0.18);
     if (b.camOff) { const o = b.camOff; o[3] = Math.max(0, o[3] - dt / 0.6); const e = o[3] * o[3] * (3 - 2 * o[3]); cam.position.x += o[0] * e; cam.position.y += o[1] * e; cam.position.z += o[2] * e; if (!o[3]) b.camOff = null; }
   } else { b.camOff = null; const R = b.motor.root; R.updateWorldMatrix(true, false); O.set(b.eye[0], b.eye[1], b.eye[2]).applyMatrix4(R.matrixWorld); cam.position.copy(O); cam.position.x += jx * 0.3; cam.position.y += jy * 0.3; E.set(-0.13 + b.lookPitch, -b.lookYaw, 0, 'YXZ'); cam.quaternion.setFromRotationMatrix(R.matrixWorld).multiply(Q.setFromEuler(E)); fov = 74; }

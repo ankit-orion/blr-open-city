@@ -43,9 +43,10 @@ export const RIDES = {
   },
 };
 // The helicopter flies by rules of its own (heli.js).
-RIDES.heli = { id: 'heli', heli: true, kind: 'heli', mass: 1600, name: 'Helicopter', by: 'by helicopter', top: 'up to 230 km/h', pose: 'drive', sound: 'heli', horn: 'none', color: 0xffffff, probes: [[1.4, 1.5], [-1.2, 1.3], [-4, 0.8], [-6, 0.9]], halfL: 3.2, halfW: 1.15, front: 1.6, eye: [0.42, 1.8, -1.3], pitch: -0.13, fov: 74, gunCam: [6, 1.6, 2], cam: { d: 13.5, dv: 0.05, h: 2.2, look: 5, min: 4.5, fov: 58 },
+RIDES.heli = { id: 'heli', heli: true, kind: 'heli', mass: 1600, name: 'Light helicopter', by: 'by helicopter', top: 'up to 230 km/h', pose: 'drive', sound: 'heli', horn: 'none', color: 0xffffff, probes: [[1.4, 1.5], [-1.2, 1.3], [-4, 0.8], [-6, 0.9]], halfL: 3.2, halfW: 1.15, front: 1.6, out: 1.2 /* where he steps out, ahead of the mast */, eye: [0.42, 1.8, -1.3], pitch: -0.13, fov: 74, gunCam: [6, 1.6, 2], cam: { d: 13.5, dv: 0.05, h: 2.2, look: 5, min: 4.5, fov: 58 },
   keys: '<b>Space</b> up <b>Shift</b> down <b>W</b><b>S</b> fly forward and back <b>A</b><b>D</b> turn <b>Q</b><b>E</b> slide sideways <b>V</b> view <b>drag</b> look <b>M</b> sound' };
-export const RIDE_IDS = ['cycle', 'moto', 'car', 'heli'];
+RIDES.gunship = { ...RIDES.heli, id: 'gunship', kind: 'gunship', mass: 6800, name: 'Attack helicopter', top: 'up to 285 km/h', probes: [[4.4, 0.9], [2.6, 1.3], [0, 1.4], [-3.4, 0.6], [-7.6, 0.6]], halfL: 5.1, halfW: 1.25, front: 3, out: 4.4, eye: [0, 2.8, -1.44], cam: { d: 20, dv: 0.05, h: 3.1, look: 5, min: 7, fov: 58 } };
+export const RIDE_IDS = ['cycle', 'moto', 'car', 'gunship']; // built at the start; the rest when first asked for
 // ---------- on foot, and the vehicles of the street ----------
 RIDES.foot = { id: 'foot', foot: true, mass: 75, name: 'On foot', by: 'on foot', probes: [[0, 0.28]], halfL: 0.3, halfW: 0.3, front: 0.1, eye: [0, 1.6, 0], pitch: 0, fov: 72, gunCam: [1.75, 0.5, 1.58], cam: { d: 3.9, dv: 0.06, h: 1.35, look: 2, min: 0.7, fov: 58 },
   walk: 1.55, run: 4.6, keys: '<b>W</b><b>A</b><b>S</b><b>D</b> walk <b>Shift</b> run <b>Enter</b> get in <b>Q</b> next gun <b>click</b> fire <b>V</b> view <b>drag</b> look <b>M</b> sound' };
@@ -74,7 +75,7 @@ street('mpv', 'People carrier', { ...saloon, mass: 1550, gears: [9, 16, 25, 34, 
 street('police', 'Police jeep', { ...saloon, mass: 1750, gears: [11, 20, 30, 41, 55], shift: 0.18, acc: 7, power: 112, drag2: 0.00042, brake: 10.5, alat: 12.5, alatMax: 12.5, roll: 0.06, pose: 'drive_suv', top: 'up to 195 km/h' });
 for (const [id, top] of [['hatch', 155], ['sedan', 175], ['suv', 160], ['motorbike', 115], ['scooter', 90]]) RIDES[id].top = 'up to ' + top + ' km/h';
 // what 2 and 3 go through when pressed again
-export const GARAGE = { moto: ['moto', 'sportbike', 'motorbike', 'commuter', 'scooter', 'escooter'], car: ['car', 'wedge', 'gt', 'luxury', 'sedan', 'crossover', 'suv', 'mpv', 'hatch', 'classic'] };
+export const GARAGE = { moto: ['moto', 'sportbike', 'motorbike', 'commuter', 'scooter', 'escooter'], car: ['car', 'wedge', 'gt', 'luxury', 'sedan', 'crossover', 'suv', 'mpv', 'hatch', 'classic'], heli: ['gunship', 'heli'] };
 RIDES.car.car = true;
 // what the model says about a vehicle of the street: how big it is, the circles it is to anything solid, where to look at it from
 export function fit(R, mo) { if (!R.street || R.fitted) return R; R.fitted = true; const L = mo.length / 2, W = mo.width / 2, h = mo.height; R.halfL = L; R.halfW = W; R.wb = mo.wheelbase > 0.5 ? mo.wheelbase : R.wb; R.rearB = mo.rearB || R.rearB; if (!R.car) return R; const r = W * 0.97, end = L - r * 0.9, n = Math.max(2, Math.ceil((end * 2) / (r * 1.1)) + 1); R.probes = Array.from({ length: n }, (_, i) => [end - (i * 2 * end) / (n - 1), r]); R.front = L * 0.72; R.cam = { d: 2.2 + L * 1.75, dv: 0.03, h: 0.4 + h * 0.55, look: 2 + L * 0.6, min: L + 0.8, fov: 56 }; R.gunCam = [1.6 + L * 1.3, W + 0.2, h + 0.35]; return R; }
@@ -98,7 +99,7 @@ export function charred(root, on) { root.traverse((m) => { if (!m.isMesh) return
 // The motorbike or the supercar as a group that faces the way the cycle does (forward is -z, its right is +x),
 // with wheels that can spin and, on the car, front wheels and a steering wheel that turn.
 export function makeMotor(ride) {
-  if (ride.heli) return makeHeliMotor(materials(), PHONE);
+  if (ride.heli) return makeHeliMotor(materials(), PHONE, ride.kind);
   if (!V.buildPlayerVehicle) throw new Error('no player vehicles in vehicles.js');
   let P; try { P = V.buildPlayerVehicle(ride.kind); } catch (e) { if (!ride.kindElse) throw e; console.warn(ride.kind + ' not built (' + e.message + '), using ' + ride.kindElse); P = V.buildPlayerVehicle(ride.kindElse); }
   const M = materials();
