@@ -82,7 +82,7 @@ addEventListener('keydown', (e) => { fly.keys[e.code] = true; }); addEventListen
 window.__ride.fly = fly;
 
 const post = Q.get('ao') === '0' ? null : makePost(renderer, scene, camera, { sunDir, haze: HAZE }); window.__ride.post = post;
-const clock = new THREE.Clock(), feeder = makeFeeder(PHONE ? 8e5 : 1.5e6); window.__ride.feeder = feeder;
+const feeder = makeFeeder(PHONE ? 8e5 : 1.5e6); window.__ride.feeder = feeder;
 // When a computer cannot keep up, the city is drawn a little smaller and enlarged again (the writing on the screen stays sharp); with time to
 // spare it goes back up. Some screens only show 30 pictures a second whatever is drawn (a laptop saving its battery): if drawing smaller has
 // not made it any quicker, the full picture comes back and stays for a while.
@@ -94,7 +94,12 @@ function pace(ms, dt) {
     if (level < STEPS.length - 1) { if (!level) before = avg; if (up < 5) patience = Math.min(120, patience * 3); up = 99; to(level + 1); }
     else if (avg > before * 0.9) { to(0); hold = rest; rest = Math.min(900, rest * 3); } }
   else { slow = 0; if (avg < 18.2) { calm += dt; if (level && calm > patience) { to(level - 1); up = 0; } } else calm = Math.max(0, calm - dt); } }
-function frame() { requestAnimationFrame(frame); const d = clock.getDelta(); pace(d * 1000, d); tickOnce(Math.min(0.05, d)); }
+// The time between two pictures is taken from the screen's own clock and rounded to its beat: measured by the program it comes out a little
+// long or short each time, and a ride that moves by that trembles although every picture is on time.
+let last = 0, owe = 0, beat = 1000 / 60, beatN = 0; const gaps = [];
+function even(d) { if (d > 4 && d < 60) { gaps.push(d); if (gaps.length > 90) gaps.shift(); if (++beatN % 30 === 0 && gaps.length > 40) beat = gaps.slice().sort((p, q) => p - q)[Math.floor(gaps.length * 0.25)]; }
+  const n = Math.max(1, Math.round(d / beat)), to = n * beat; if (n > 6 || Math.abs(d - to) > beat * 0.35) return d; owe = Math.max(-beat, Math.min(beat, owe + d - to)); const back = owe * 0.05; owe -= back; return to + back; }
+function frame(now) { requestAnimationFrame(frame); const d = last ? Math.max(0, now - last) : 16; last = now; pace(d, d / 1000); tickOnce(Math.min(0.07, even(d) / 1000)); }
 renderer.info.autoReset = false;
 function tickOnce(dt) {
   renderer.info.reset(); state.t += dt;
@@ -115,4 +120,4 @@ function tickOnce(dt) {
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (post) post.setSize(); });
 window.__ride.step = (n = 1, dt = 1 / 30) => { for (let i = 0; i < n; i++) tickOnce(dt); };
 boot().catch((e) => { console.error(e); say('Could not load: ' + e.message); });
-frame();
+requestAnimationFrame(frame);

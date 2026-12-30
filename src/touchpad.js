@@ -19,8 +19,9 @@ export function makeTouchPad({ bike, guns }) {
   if ($('upBtn')) { hold($('upBtn'), () => { bike.keys.Space = true; }, () => { bike.keys.Space = false; }); hold($('downBtn'), () => { bike.keys.ShiftLeft = true; }, () => { bike.keys.ShiftLeft = false; }); }
   if ($('offBtn')) hold($('offBtn'), () => bike.change(), () => {});
   // steering: one bar, left half and right half; the thumb can slide from one to the other without lifting
-  let sid = null; const set = (s) => { bike.keys.KeyA = s < 0; bike.keys.KeyD = s > 0; L.classList.toggle('on', s < 0); R.classList.toggle('on', s > 0); };
-  const side = (e) => { const r = steer.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; };
+  // (the further out the thumb is, the more it steers)
+  let sid = null; const set = (s) => { bike.stick = s; bike.keys.KeyA = s < 0; bike.keys.KeyD = s > 0; L.classList.toggle('on', s < 0); R.classList.toggle('on', s > 0); };
+  const side = (e) => { const r = steer.getBoundingClientRect(); const q = (e.clientX - r.left) / r.width * 2 - 1, k = Math.min(1, 0.3 + Math.abs(q) * 0.95); return q < 0 ? -k : k; };
   steer.addEventListener('pointerdown', (e) => { e.preventDefault(); sid = e.pointerId; try { steer.setPointerCapture(sid); } catch (err) { /* already gone */ } set(side(e)); });
   steer.addEventListener('pointermove', (e) => { if (e.pointerId === sid) set(side(e)); });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) steer.addEventListener(ev, (e) => { if (e.pointerId !== sid) return; sid = null; set(0); }); quiet(steer);

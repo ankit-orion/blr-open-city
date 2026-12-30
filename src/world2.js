@@ -25,7 +25,7 @@ import { makeRidePick } from './ridepick.js';
 
 export async function extend(ctx) {
   const { sunDir, scene, camera, state, city, index, roads, ground, mats, say, tick, sun, Q, canvas } = ctx;
-  const uniforms = { uTime: { value: 0 } }; ctx.uniforms = uniforms;
+  const uniforms = { uTime: { value: 0 }, uSee: { value: new THREE.Vector4() } }; ctx.uniforms = uniforms;
   // what stands in the city is known tile by tile; these answer for all the tiles that are there at the moment
   const bld = { grid: new MultiGrid(32), fronts: [], stats: { buildings: 0 } };
   const W = { scene, canvas, state, ground, bld, roads, city, meta: city.meta, trees: null, metro: null, traffic: null }; state.world = Object.assign(state.world, W); window.__ride.W = W;
@@ -162,7 +162,7 @@ export async function extend(ctx) {
       if (camera.near !== nr) { camera.near = nr; camera.updateProjectionMatrix(); if (window.__ride.post) window.__ride.post.smooth = 0; }
       /* the streets just ahead are still being built (a fast ride into a part of the city that has not arrived): the ride waits at the edge rather than run onto nothing */
       { const fx = Math.sin(bike.h), fz = -Math.cos(bike.h), la = (bike.v < 0 ? -1 : 1) * (6 + Math.abs(bike.v) * 0.25), was = held; held = !tiles.ready(bike.x + fx * la, bike.z + fz * la) || !tiles.ready(bike.x, bike.z); if (held && !was) { tiles.stats.held++; if (sayEl) { sayEl.textContent = 'Loading the streets ahead…'; sayEl.hidden = false; clearTimeout(sayT); } } else if (!held && was && sayEl) sayEl.hidden = true; }
-      if (!held) bike.update(dt); bike.applyCamera(camera, dt); guns.update(dt); W.blast.quake(camera, dt); state.view = (PHONE ? 1100 : 1500) + Math.min(PHONE ? 300 : 900, up * 8); updateHud(dt); sinkFade(); getInNote(); if (pcard) pcard.update(dt, bike.x, bike.z, bike.h, bike.v, camera);
+      if (!held) { const n = dt > 0.021 ? Math.ceil(dt / 0.017) : 1; for (let i = 0; i < n; i++) bike.update(dt / n); /* a slow computer works the ride out in the same small steps as a quick one, so it handles the same */ } bike.applyCamera(camera, dt); guns.update(dt); camera.updateMatrixWorld(); bike.sight(camera, uniforms.uSee.value); W.blast.quake(camera, dt); state.view = (PHONE ? 1100 : 1500) + Math.min(PHONE ? 300 : 900, up * 8); updateHud(dt); sinkFade(); getInNote(); if (pcard) pcard.update(dt, bike.x, bike.z, bike.h, bike.v, camera);
     }
     if (dogs && state.mode === 'ride') dogs.update(dt, bike, camera); if (clutter) clutter.update(dt, camera); if (W.litter) W.litter.update(camera);
     if (police && state.mode === 'ride' && !held) { police.update(dt, camera); showStars(); } if (chai && state.mode === 'ride' && !held) chai.update(dt);
