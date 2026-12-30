@@ -67,7 +67,7 @@ async function boot() {
   // far ground, so the horizon is not empty beyond the mapped area
   const far = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x6f7468 })); far.position.y = -1.5; scene.add(far); state.farPlane = far;
   const ftex = makeFacadeTextures(Q.has('lowtex') || PHONE ? 512 : 1024, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
-  const wallMat = makeFacadeMaterial(ftex); const roofMat = surface('concrete045', { size: 5, macroAmt: 0.4 }); roofMat.vertexColors = true;
+  const wallMat = makeFacadeMaterial(ftex); const roofMat = surface('concrete016', { size: 5, macroAmt: 0.4 }); roofMat.vertexColors = true;
   state.world = { city, roads, ground, index }; window.__ride.world = state.world; window.__ride.bootT0 = t0;
   const more = await import('./world2.js');
   await more.extend({ scene, camera, renderer, state, city, index, roads, ground, mats: { gm, wallMat, roofMat }, say, tick, sun, sunDir, Q, canvas });

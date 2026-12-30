@@ -1,6 +1,8 @@
 import { THREE } from './core.js';
 import * as V from './vehicles.js';
 import { patchDents, addDent, OWN } from './dents.js';
+import { makeHeliMotor } from './heli.js';
+import { PHONE } from './device.js';
 
 // What the player can ride: the cycle (built in bikemodel.js), a motorbike and a supercar (built in vehicles.js).
 // Speeds in m/s, lengths in metres. `probes` are the circles the vehicle is to anything solid: [metres ahead of its
@@ -40,7 +42,10 @@ export const RIDES = {
     keys: '<b>W</b> throttle <b>S</b> brake, hold to reverse <b>A</b><b>D</b> steer <b>Space</b> horn <b>V</b> view <b>drag</b> look <b>M</b> sound',
   },
 };
-export const RIDE_IDS = ['cycle', 'moto', 'car'];
+// The helicopter flies by rules of its own (heli.js).
+RIDES.heli = { id: 'heli', heli: true, kind: 'heli', mass: 1600, name: 'Helicopter', by: 'by helicopter', top: 'up to 230 km/h', pose: 'drive', sound: 'heli', horn: 'none', color: 0xffffff, probes: [[1.4, 1.5], [-1.2, 1.3], [-4, 0.8], [-6, 0.9]], halfL: 3.2, halfW: 1.15, front: 1.6, eye: [0.42, 1.8, -1.3], pitch: -0.13, fov: 74, gunCam: [6, 1.6, 2], cam: { d: 13.5, dv: 0.05, h: 2.2, look: 5, min: 4.5, fov: 58 },
+  keys: '<b>Space</b> up <b>Shift</b> down <b>W</b><b>S</b> fly forward and back <b>A</b><b>D</b> turn <b>Q</b><b>E</b> slide sideways <b>V</b> view <b>drag</b> look <b>M</b> sound' };
+export const RIDE_IDS = ['cycle', 'moto', 'car', 'heli'];
 // ---------- on foot, and the vehicles of the street ----------
 RIDES.foot = { id: 'foot', foot: true, mass: 75, name: 'On foot', by: 'on foot', probes: [[0, 0.28]], halfL: 0.3, halfW: 0.3, front: 0.1, eye: [0, 1.6, 0], pitch: 0, fov: 72, gunCam: [1.75, 0.5, 1.58], cam: { d: 3.9, dv: 0.06, h: 1.35, look: 2, min: 0.7, fov: 58 },
   walk: 1.55, run: 4.6, keys: '<b>W</b><b>A</b><b>S</b><b>D</b> walk <b>Shift</b> run <b>Enter</b> get in <b>Q</b> next gun <b>click</b> fire <b>V</b> view <b>drag</b> look <b>M</b> sound' };
@@ -75,6 +80,7 @@ function partGroup(parts, paint, M = materials()) {
 // The motorbike or the supercar as a group that faces the way the cycle does (forward is -z, its right is +x),
 // with wheels that can spin and, on the car, front wheels and a steering wheel that turn.
 export function makeMotor(ride) {
+  if (ride.heli) return makeHeliMotor(materials(), PHONE);
   if (!V.buildPlayerVehicle) throw new Error('no player vehicles in vehicles.js');
   let P; try { P = V.buildPlayerVehicle(ride.kind); } catch (e) { if (!ride.kindElse) throw e; console.warn(ride.kind + ' not built (' + e.message + '), using ' + ride.kindElse); P = V.buildPlayerVehicle(ride.kindElse); }
   const M = materials();

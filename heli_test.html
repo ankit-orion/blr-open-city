@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Helicopter test</title>
+<style>html,body{margin:0;height:100%;background:#222;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style></head>
+<body><canvas id="c"></canvas>
+<script type="module">
+// Standalone look at the helicopter with the game's lighting. __t.view('f34'|'side'|'r34'|'front'|'top'|'eye'|'low'|'hub'|'cab', fov), __t.blur(0..1), __t.cam([x,y,z],[tx,ty,tz],fov)
+import * as THREE from 'three';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { surface } from './src/materials.js';
+import * as V from './src/vehicles.js';
+import { buildHeli, HELI } from './src/helimodel.js';
+const canvas = document.getElementById('c'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 0.95; renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 6000), sunDir = new THREE.Vector3(0.556, 0.740, 0.378).normalize();
+const sun = new THREE.DirectionalLight(0xfff1dc, 3.1); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.03; Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 120 }); sun.position.copy(sunDir).multiplyScalar(50); scene.add(sun, sun.target);
+const render = () => renderer.render(scene, camera); THREE.DefaultLoadingManager.onLoad = render;
+new HDRLoader().load('/sky/sky_2k.hdr', (t) => { t.mapping = THREE.EquirectangularReflectionMapping; scene.background = t; scene.environment = t; scene.backgroundIntensity = scene.environmentIntensity = 0.85; render(); });
+const gg = new THREE.PlaneGeometry(300, 300), uv = gg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 300, uv.getY(i) * 300);
+const gm = new THREE.Mesh(gg, surface('asphalt030', { size: 4, color: 0x8f8d8a })); gm.rotation.x = -Math.PI / 2; gm.receiveShadow = true; scene.add(gm);
+const t0 = performance.now(), H = buildHeli(V.createVehicleMaterials()); H.turn.rotation.y = 0; scene.add(H.root); H.panel.draw({ roll: 0.08, pitch: -0.05, kmh: 142, alt: 86, head: 42, vs: 2, rotor: 1, torque: 0.62, t: 0, warn: '' });
+let tris = 0; H.root.traverse((o) => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+const C = { f34: [[7.2, 2.6, 8.2], [0, 1.6, -0.6], 42], side: [[17, 1.9, -1.5], [0, 1.7, -1.5], 40], r34: [[-7.5, 3.2, -10], [0, 1.7, -1.5], 45], front: [[0, 1.6, 11], [0, 1.7, 0], 40], top: [[0.01, 18, -1.5], [0, 0, -1.5], 45], low: [[3.6, 1.2, 6.2], [0, 1.4, 1.2], 45], hub: [[2.0, 4.1, 2.6], [0, 2.8, -0.3], 45], tail: [[-3.2, 2.6, -8.2], [0, 2.0, -5.9], 45], cab: [[3.2, 1.9, 2.4], [0, 1.4, 1.2], 45] };
+window.__t = { H, scene, camera, tris, ms: performance.now() - t0, render, cam(p, t, f = 45) { camera.fov = f; camera.updateProjectionMatrix(); camera.position.set(...p); camera.lookAt(...t); render(); return [tris, renderer.info.render.calls]; }, view(n) { return __t.cam(...C[n]); }, eye(yaw = 0, pitch = 0, f = 75) { const [x, y, z] = HELI.eye, a = yaw * 0.01745, p = pitch * 0.01745; return __t.cam([x, y, z], [x + Math.sin(a) * Math.cos(p), y + Math.sin(p), z + Math.cos(a) * Math.cos(p)], f); },
+  blur(k) { const on = k > 0; for (const b of [...H.blades, ...H.tblades]) b.visible = !on; H.disc.visible = H.tdisc.visible = on; H.disc.material.uniforms.uShow.value = H.tdisc.material.uniforms.uShow.value = 1; H.disc.material.uniforms.uSweep.value = k; H.tdisc.material.uniforms.uSweep.value = k * 3; render(); } };
+__t.view('f34');
+</script></body></html>
