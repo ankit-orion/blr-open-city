@@ -62,6 +62,7 @@ export function makeTiles(o) {
     yield 'T2'; T.stage = 'clutter';
     if (sys.clutter) { h.clutter = yield* sys.clutter.tileSteps({ city, roads: rv, ground: W.ground, bld, trees: { grid: h.trees ? h.trees.grid : null }, rect }); for (const c of h.clutter.chunks) showing.push(c, T); }
     T.solid = true; /* everything that can be run into is there: the rider may come in */
+    if (sys.clutter && sys.clutter.adoptProps && h.props) sys.clutter.adoptProps(h.props.group); /* lamps and signals can be knocked down too */
     T.stage = 'signs'; if (sys.signs) { h.signs = yield* sys.signs.tileSteps(city, bld.fronts, rv, h.clutter ? h.clutter.boards : []); add(h.signs.chunks); }
     yield 'T3'; if (sys.props) { h.props = sys.props.tile(city, rv); showing.push(h.props.group, null, T); }
     T.stage = 'parking'; if (sys.traffic) { h.parked = yield* sys.traffic.parkSteps(h.roads, inside); yield* sys.traffic.settleSteps(h.roads, rect, touched); }
@@ -92,7 +93,7 @@ export function makeTiles(o) {
   function remove(T) { tiles.delete(T.key); if (!T.h) return; T.state = 'gone'; stats.dropped++; leaving.set(T.key, removeSteps(T)); }
   function* removeSteps(T) {
     const h = T.h, gone = new Set(h.chunks); if (h.clutter) for (const c of h.clutter.chunks) gone.add(c); state.chunks = state.chunks.filter((c) => !gone.has(c));
-    for (const c of h.chunks) { scene.remove(c); trash.push(c); } if (h.props) { scene.remove(h.props.group); trash.push(h.props.group); }
+    for (const c of h.chunks) { scene.remove(c); trash.push(c); } if (h.props) { if (sys.clutter && sys.clutter.releaseProps) sys.clutter.releaseProps(h.props.group); scene.remove(h.props.group); trash.push(h.props.group); }
     if (h.clutter) for (const c of h.clutter.chunks) scene.remove(c); yield 'T4';
     if (h.clutter) sys.clutter.removeTile(h.clutter); yield 'T5';
     if (h.cellKeys) { sys.store.forget(h.cellKeys); if (sys.grass) sys.grass.removeCells(h.cellKeys); }

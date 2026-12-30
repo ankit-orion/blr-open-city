@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Dogs test</title>
+<style>html, body { margin: 0; height: 100%; background: #222; overflow: hidden; } canvas { display: block; width: 100vw; height: 100vh; } #log { position: fixed; left: 8px; top: 6px; color: #fff; font: 12px/1.3 monospace; text-shadow: 0 0 3px #000; white-space: pre; }</style></head>
+<body><canvas id="view"></canvas><div id="log">loading…</div>
+<script type="module">
+// Stand-alone check of src/dogs.js on an empty yard. Nothing moves by itself: call __t.run(seconds) and __t.draw().
+//   __t.row(['stand', 'sit', ...])        one dog in each state, side by side, held there
+//   __t.goes(v, n)                        n dogs going along +x at v m/s (no brain)
+//   __t.cam(x, y, z, tx, ty, tz, fov)     place the camera and draw
+import * as THREE from 'three';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { makeDogs } from '/src/dogs.js';
+const canvas = document.getElementById('view'), log = document.getElementById('log'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }); renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight); renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 0.95; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 500); const sun = new THREE.DirectionalLight(0xfff1dc, 3.1); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.01; Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 60 }); scene.add(sun, sun.target); const dir = new THREE.Vector3(0.45, 0.72, 0.5).normalize();
+{ const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#8d8a84'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#6f6c67'; g.lineWidth = 3; g.strokeRect(0, 0, 256, 256); g.strokeStyle = '#827f79'; g.lineWidth = 1; for (let i = 25.6; i < 256; i += 25.6) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(200, 200); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 })); m.receiveShadow = true; scene.add(m); }
+const W = { bld: { grid: { at: () => [] } }, ground: { onRoad: () => true } }; const dogs = makeDogs({ scene, W }); dogs.auto = false; dogs.brain = false; dogs.lod = 0; const far = { x: 1e4, z: 1e4, v: 0, h: 0 };
+const T = window.__t = { THREE, dogs, W, scene, camera, renderer, ready: false, bike: far };
+T.draw = () => { sun.target.position.set(camera.userData.tx || 0, 0, camera.userData.tz || 0); sun.position.copy(sun.target.position).addScaledVector(dir, 30); sun.target.updateMatrixWorld(); renderer.render(scene, camera); const r = renderer.info.render; log.textContent = `calls ${r.calls} tris ${r.triangles} dogs ${dogs.count}`; return r.triangles; };
+T.cam = (x, y, z, tx, ty, tz, fov = 40) => { camera.fov = fov; camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); camera.userData.tx = tx; camera.userData.tz = tz; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); return T.draw(); };
+T.run = (sec, h = 1 / 60) => { const n = Math.round(sec / h), t0 = performance.now(); for (let i = 0; i < n; i++) dogs.update(h, T.bike, camera); return +((performance.now() - t0) / Math.max(1, n)).toFixed(3); };
+T.row = (list, o = {}) => { dogs.clear(); list.forEach((s, i) => { const [st, ps] = s.split(':'); const d = dogs.make((i - (list.length - 1) / 2) * (o.gap || 1.2), 0, o.a ?? Math.PI / 2, { state: st, size: 1, coat: o.coat ?? i % 8, len: 1e6 }); if (ps) d.pose = ps; if (o.fold !== undefined) d.fold = o.fold; d.flip = o.flip || 1; }); T.run(3); return T.draw(); };
+T.goes = (v, n = 1, o = {}) => { dogs.clear(); for (let i = 0; i < n; i++) { const d = dogs.make(o.x || 0, i * 1.2, Math.PI / 2, { state: 'go', size: 1, coat: o.coat ?? i % 8, len: 1e6 }); d.tv = v; d.ta = d.go = Math.PI / 2; d.fold = 0; } };
+T.slide = (v, sec = 4) => { T.goes(v); T.run(3); const d = dogs.dogs[0], im = dogs.meshes[0], tex = im.material; let worst = 0, lift = 0, prev = [], M = new THREE.Matrix4(), low = 9; for (let n = 0; n < sec * 60; n++) { dogs.update(1 / 60, far, camera); M.fromArray(im.instanceMatrix.array, 0); d.leg.forEach((L, i) => { const p = dogs.toe(d, i).applyMatrix4(M), a = prev[i]; low = Math.min(low, p.y); if (!L.up && a && a.on) worst = Math.max(worst, Math.hypot(p.x - a.x, p.z - a.z)); prev[i] = { x: p.x, z: p.z, on: !L.up }; }); } return { v: d.v, worstMmPerFrame: +(worst * 1000).toFixed(2), low: +low.toFixed(3) }; };
+T.side = (h = 0.35, w = 2.2) => { const d = dogs.dogs[0]; return T.cam(d.x, h, d.z + w, d.x, h, d.z, 40); };
+new HDRLoader().loadAsync('/sky/sky_2k.hdr').then((t) => { t.mapping = THREE.EquirectangularReflectionMapping; scene.environment = scene.background = t; scene.environmentIntensity = 0.85; }).finally(() => { T.ready = true; T.row(['stand', 'sit', 'lie', 'sleep:curl', 'sleep:side', 'sniff']); T.cam(0, 1.1, 4.6, 0, 0.3, 0); });
+</script></body></html>
