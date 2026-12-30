@@ -1,6 +1,7 @@
 import { THREE, clamp, damp, lerp, pip, wrapPi } from './core.js';
 import { KERB } from './ground.js';
 import { buildHeli, HELI } from './helimodel.js';
+import { charred } from './rides.js';
 
 // Flying: the helicopter as something to ride (what bike.js asks of any motor), how it flies, what it runs into, and its camera.
 // b is the ride (bike.js). b.x, b.z, b.y: the middle of the skids; b.h: its heading; b.air: speeds in the world (m/s, vy up), attitude (pitch + nose
@@ -10,7 +11,7 @@ const RING = Array.from({ length: 16 }, (_, k) => [Math.cos((k * Math.PI) / 8), 
 
 export function makeHeliMotor(M, small) {
   const H = buildHeli(M, small), s = HELI.seat, e = HELI.eye; let n = 0, ang = 0, tang = 0, panelT = 0, solid = true, broken = false, beat = 0;
-  const api = { root: H.root, turn: H.turn, bodyG: H.body, H, seat: new THREE.Vector3(...s), eye: [-e[0], e[1], -e[2]], length: 9.9, width: 2.3, height: 3.2, wheelbase: 0, rearB: 0, dents: [], hurt() { return false; }, mend() { api.whole(true); }, dress() {}, color: () => 0xffffff, window() {}, pose() {}, clear(on) { H.pane.visible = !on; },
+  const api = { root: H.root, turn: H.turn, bodyG: H.body, H, seat: new THREE.Vector3(...s), eye: [-e[0], e[1], -e[2]], length: 9.9, width: 2.3, height: 3.2, wheelbase: 0, rearB: 0, dents: [], hurt() { return false; }, hp: 100, shot: 0, flat: [], flatN: 0, char(on) { if (on) { api.whole(false); api.n = 0; } charred(H.root, on); }, mend() { charred(H.root, false); api.whole(true); }, dress() {}, color: () => 0xffffff, window() {}, pose() {}, clear(on) { H.pane.visible = !on; },
     get n() { return n; }, set n(v) { n = v; },
     // the blades fly off when it has hit something hard, and are there again when it is made new
     whole(on) { broken = !on; for (const q of [...H.blades, ...H.tblades]) q.visible = on; if (!on) H.disc.visible = H.tdisc.visible = false; },

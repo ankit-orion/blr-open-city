@@ -35,6 +35,7 @@ html,body{margin:0;height:100%;background:#0b0d10;overflow:hidden;font:500 15px/
 #pick .pic{display:block;height:92px;margin:0 -6px 4px;background:center/contain no-repeat}
 #pick .nm{display:block;font-size:16px;font-weight:700}
 #pick .tp{display:block;font-size:12.5px;opacity:.78;margin-top:1px}
+#pick .mo{display:block;font-size:11.5px;opacity:.6;margin-top:3px}
 @media (max-width:700px){#pick{gap:7px}#pick button{padding:6px 8px 8px}#pick .pic{height:54px}#pick .nm{font-size:14px}#pick .tp{font-size:11px}}
 
 #map{pointer-events:auto;cursor:pointer}
@@ -144,3 +145,11 @@ html,body{margin:0;height:100%;background:#0b0d10;overflow:hidden;font:500 15px/
 #offBtn{right:calc(112px + env(safe-area-inset-right));bottom:calc(156px + env(safe-area-inset-bottom));width:68px;height:44px;border-radius:12px;font-size:13px!important}
 @media (orientation:landscape) and (max-height:520px){#offBtn{bottom:calc(146px + env(safe-area-inset-bottom))}}
 body:not(.onfoot) #gunBtn{display:none}
+
+/* hurt */
+#hurt{position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 42%,#7a060688 78%,#5a0303cc 100%)}
+#life{position:absolute;right:36px;top:256px;width:168px;height:8px;border:1px solid #fff8;border-radius:5px;background:#0007;overflow:hidden}
+#life[hidden]{display:none}#life i{display:block;height:100%;background:#e9edf0}#life.low i{background:#e0362c}
+.touch #life{top:calc(150px + env(safe-area-inset-top));right:calc(16px + env(safe-area-inset-right));width:110px}
+#ending{position:fixed;inset:0;z-index:24;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;pointer-events:none;color:#fff;background:#0000;opacity:0;transition:opacity 1.1s ease;text-align:center;text-shadow:0 2px 14px #000}
+#ending[hidden]{display:none}#ending.on{opacity:1}#ending b{font-size:clamp(44px,9vw,104px);font-weight:700;letter-spacing:-.02em}#ending span{font-size:20px;font-weight:600;min-height:1.4em}
