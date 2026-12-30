@@ -192,3 +192,10 @@ body:not(.onfoot) #gunBtn{display:none}
 @media (max-width:700px){#rides .row button{flex-basis:124px}#rides img{height:66px}#rides .tabs button{padding:8px 7px;font-size:13px}}
 @media (max-height:520px){.touch #rideBtn{right:calc(118px + env(safe-area-inset-right));top:calc(142px + env(safe-area-inset-top))}#rides img{height:64px}}
 #hud:has(#rides:not([hidden])) :is(#keys,#placeCard,#pad){visibility:hidden}
+/* how much is drawn: on the opening screen beside Ride, and above the other buttons during the ride (a computer only: a phone has it at the start) */
+#gfxBtn{position:absolute;right:30px;bottom:252px;pointer-events:auto;font-weight:600;font-size:13px;line-height:1;font-family:inherit;color:#fff;background:#0006;border:1px solid #fff5;border-radius:8px;padding:8px 12px;cursor:pointer;backdrop-filter:blur(6px)}
+#gfxBtn:hover{background:#0009}.touch #gfxBtn{display:none}@media (max-height:560px){#gfxBtn{display:none}}
+#gfxCover{pointer-events:auto;margin-left:10px;font:600 14px/1 inherit;font-family:inherit;color:#fff;background:#0006;border:1px solid #fff5;border-radius:8px;padding:12px 14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#gfxCover:hover{background:#0009}
+#lost{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center;background:#111d;color:#fff;font-size:18px;text-align:center;padding:24px}
+#lost button{font:inherit;font-weight:700;color:#111;background:#fff;border:0;border-radius:999px;padding:12px 24px;cursor:pointer}

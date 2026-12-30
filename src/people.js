@@ -1,3 +1,5 @@
+import { TUNE } from './quality.js';
+import { cast } from './early.js';
 import { THREE, hash, clamp, damp, wrapPi } from './core.js';
 import { makeSolid, reach } from './physics.js';
 import { KERB } from './ground.js';
@@ -209,9 +211,9 @@ export async function loadCrowd({ scene, uniforms }) {
   const group = new THREE.Group(); group.name = 'people'; scene.add(group);
   let index = null; try { const r = await fetch(DIR + 'index.json'); if (!r.ok) throw new Error(r.status + ' index.json'); index = await r.json(); } catch (e) { console.warn('people: no models (' + e.message + ')'); }
   const small = (f) => fetch(DIR + f).then((r) => (r.ok ? r.json() : {})).catch(() => ({})), [joints, moves] = await Promise.all([small('joints.json'), small('moves.json')]); // without it people cannot be knocked over: they stand like posts
-  const avatars = (await Promise.all((index ? index.avatars : []).map((e) => loadAvatar(e, uniforms, joints[e.name], moves).catch((err) => { console.warn('people: skipped ' + e.name + ' (' + err.message + ')'); return null; })))).filter(Boolean);
+  const avatars = (await Promise.all(cast(index ? index.avatars : []).map((e) => loadAvatar(e, uniforms, joints[e.name], moves).catch((err) => { console.warn('people: skipped ' + e.name + ' (' + err.message + ')'); return null; })))).filter(Boolean);
   for (const av of avatars) { for (const l of av.lods) group.add(l.im); group.add(av.shadow.im); }
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), QL = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), FW = new THREE.Vector3(0, 0, 1), AM = new THREE.Matrix4();
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), QL = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), FW = new THREE.Vector3(0, 0, 1), AX = new THREE.Vector3(), AM = new THREE.Matrix4();
   // one instance, at the matrix M: tint -1 is khaki, helm 0 is no helmet, minLod keeps the nearest level of detail away
   const put = (av, clip, phase, rate, dist, tint, helm, minLod, shadow) => {
     let li = dist < LOD_NEAR ? 0 : dist < LOD_MID ? 1 : 2; if (li < minLod) li = minLod; while (li < 2 && av.lods[li].n >= av.lods[li].cap) li++; const l = av.lods[li]; if (l.n >= l.cap) return -1;
@@ -253,7 +255,7 @@ export async function loadCrowd({ scene, uniforms }) {
     },
     frameOf, posed: null,
     // The player on foot. parts: [[clip, seconds into it, weight], ...]; aim as above or null; body: drawn by that instead (the cyclist's own model)
-    walk(av, parts, x, y, z, angle, scale, dist, tint, helm, aim, body) { if (!canPose(av)) return -1; Q.setFromAxisAngle(UP, angle); P.set(x - crowd.ox, y, z - crowd.oz); S.set(scale, scale, scale); M.compose(P, Q, S); AM.copy(M); AM.elements[12] += crowd.ox; AM.elements[14] += crowd.oz; const W = av.meta.bones * 12; let r = mix[1], sum = 0;
+    walk(av, parts, x, y, z, angle, scale, dist, tint, helm, aim, body, tilt) { if (!canPose(av)) return -1; Q.setFromAxisAngle(UP, angle); if (tilt) { const t = Math.hypot(tilt[0], tilt[1]); if (t > 1e-3) Q.premultiply(QL.setFromAxisAngle(AX.set(tilt[1] / t, 0, -tilt[0] / t), t)); } /* leaning that way (east, south) from the feet up */ P.set(x - crowd.ox, y, z - crowd.oz); S.set(scale, scale, scale); M.compose(P, Q, S); AM.copy(M); AM.elements[12] += crowd.ox; AM.elements[14] += crowd.oz; const W = av.meta.bones * 12; let r = mix[1], sum = 0;
       r.fill(0); for (const [clip, t, w] of parts) { if (!(w > 0.004)) continue; const f = frameOf(av, clip, t, mix[0]); for (let k = 0; k < W; k++) r[k] += f[k] * w; sum += w; } for (let k = 0; k < W; k++) r[k] /= sum || 1; if (aim) r = raised(av, r, AM, aim, mix[3]); crowd.posed = r; if (body) { body(r, av, AM); return 0; } return put(av, store(av, r), 0, 1, dist, tint, helm, 0, true); },
     end() { for (const av of avatars) { for (const l of av.lods) { l.im.count = l.n; if (l.n) { l.im.instanceMatrix.needsUpdate = true; l.a.needsUpdate = true; l.tc.needsUpdate = true; } } const sh = av.shadow; sh.im.visible = sh.n > 0; if (sh.n) { sh.im.instanceMatrix.needsUpdate = true; sh.a.needsUpdate = true; sh.tc.needsUpdate = true; } } },
   };
@@ -360,7 +362,7 @@ async function start({ scene, roads, city, uniforms, W }, riders) {
   const removeStops = (mine) => { const gone = new Set(mine); waiting = waiting.filter((w) => !gone.has(w)); };
   addStops((city && city.things && city.things.busstop) || []);
 
-  const P = { x: 0, z: 0, dx: 0, dz: 0, i: 0 }, tmp = [], seen = new Set(); const R = 115; let spots = new Float32Array(512), nSpots = 0; const spotW = [];
+  const P = { x: 0, z: 0, dx: 0, dz: 0, i: 0 }, tmp = [], seen = new Set(); let R = TUNE.people; let spots = new Float32Array(512), nSpots = 0; const spotW = [];
   const place = (w, clip, x, y, z, a, d2, phase, rate) => { if (!crowd.add(w.av, clip, x, y, z, a, w.scale, w.wide, phase, rate, Math.sqrt(d2), w.tint, w.helm)) return; if (nSpots * 2 + 2 > spots.length) { const s = new Float32Array(spots.length * 2); s.set(spots); spots = s; } spots[nSpots * 2] = x; spots[nSpots * 2 + 1] = z; spotW[nSpots] = w; nSpots++; };
   // ---------- being run into ----------
   // strike() (below) is told by whoever runs into somebody. The person is carried along by the blow and slows on the ground, turning
@@ -543,7 +545,7 @@ async function start({ scene, roads, city, uniforms, W }, riders) {
   }
   const spotsRef = { d: spots, n: 0, w: spotW }, steered = { n: 0, held: 0 }; let bikeX = 0, bikeZ = 0;
   function update(dt, bike) {
-    crowd.begin(Math.round(bike.x / 64) * 64, Math.round(bike.z / 64) * 64); nSpots = 0; thuds.length = 0; const t = uniforms.uTime.value; seen.clear(); frame++; nSteered = 0; nHeld = 0; const N2 = NEAR * NEAR, R2 = R * R, sensing = !steered.off; bikeX = bike.x; bikeZ = bike.z;
+    crowd.begin(Math.round(bike.x / 64) * 64, Math.round(bike.z / 64) * 64); nSpots = 0; thuds.length = 0; R = TUNE.people; const t = uniforms.uTime.value; seen.clear(); frame++; nSteered = 0; nHeld = 0; const N2 = NEAR * NEAR, R2 = R * R, sensing = !steered.off; bikeX = bike.x; bikeZ = bike.z;
     for (const it of roads.grid.near(bike.x, bike.z, R, tmp)) { const r = it.r; if (seen.has(r)) continue; seen.add(r); const l = walkersOf(r); if (!l) continue; const half = r.w / 2, road = r.sett ? 0.012 : 0;
       for (const w of l) {
         if (!w.sp) { if (w.hx === undefined) { along(r, w.s0, w.off, P); w.hx = P.x; w.hz = P.z; w.hdx = P.dx; w.hdz = P.dz; } stand(w, w.hdx, w.hdz, half, road, dt, bike, sensing); continue; }
@@ -584,9 +586,9 @@ async function start({ scene, roads, city, uniforms, W }, riders) {
   const inStep = (av, walk, run) => { if (av.runOff !== undefined) return av.runOff; const back = (c, len) => { let b = 1e9, at = 0; for (let i = 0; i < 48; i++) { const z = footZ(av, c, (i / 48) * len, 'LFoot') - footZ(av, c, (i / 48) * len, 'RFoot'); if (z < b) { b = z; at = i / 48; } } return at; }; return (av.runOff = back(run, runLen(run)) - back(walk, walk.frames / walk.fps)); }, runLen = (c) => (c.kind === 'react' ? c.len : c.frames / c.fps);
   const fastWalk = (av) => av.walks.reduce((a, b) => (b.speed > a.speed ? b : a), av.walks[0]), feet = { LFoot: false, RFoot: false, rest: 0, av: null };
   function drawMe(dt) { const p = riders.me; if (!p || !p.on) return; const body = p.outfit === 'cyclist' && riders.body ? riders.body : null, suit = p.outfit === 'suit' && crowd.suited, av = suit || mine(body), C = av.clips, k = 0.97, walk = C.brisk || fastWalk(av), av0 = Math.abs(p.v), run = C.run || walk, off = C.run ? inStep(av, walk, run) : 0;
-    const wr = av0 > 2.3 ? 1 : 0, act = p.act && C[p.act.clip] ? p.act : null, wi = av0 < 0.12 ? 1 : 0; leg.r = damp(leg.r, wr, 9, dt); leg.i = damp(leg.i, wi, 9, dt); leg.w = Math.max(0, 1 - leg.r - leg.i); leg.t += dt; const L = walk.speed * (walk.frames / walk.fps) * k * (1 - leg.r) + (run.stride || RUN_STRIDE) * k * leg.r * clamp(0.7 + av0 * 0.1, 1, 1.12); /* flat out the steps get a little longer, not only quicker */ leg.u = (((leg.u + (p.v * dt) / (L || 1)) % 1) + 1) % 1;
+    const ease = (a, b, x) => { const q = clamp((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); }, wr = ease(1.8, 3.2, av0), act = p.act && C[p.act.clip] ? p.act : null, wi = 1 - ease(0.05, 0.75, av0); /* the walk grows out of standing and the run out of the walk as he gets faster */ leg.r = damp(leg.r, wr, 14, dt); leg.i = damp(leg.i, wi, 14, dt); leg.w = Math.max(0, 1 - leg.r - leg.i); leg.t += dt; const L = walk.speed * (walk.frames / walk.fps) * k * (1 - leg.r) + (run.stride || RUN_STRIDE) * k * leg.r * clamp(0.7 + av0 * 0.1, 1, 1.12); /* flat out the steps get a little longer, not only quicker */ leg.u = (((leg.u + (p.v * dt) / (L || 1)) % 1) + 1) % 1;
     if (act) { const c = C[act.clip], u = Math.min(act.t, act.hold !== undefined ? act.hold : 1e9), at = act.loop ? act.loop[0] + (u > act.loop[1] ? (u - act.loop[0]) % (act.loop[1] - act.loop[0]) : u - act.loop[0]) : Math.min(u, c.len - 0.01), e = clamp(act.w === undefined ? Math.min(1, act.t * 8) : act.w, 0, 1); crowd.walk(av, [[c, at, e], [C.idle || av.idles[0], leg.t, 1 - e]], p.x, p.y, p.z, p.a, k, p.dist, suit ? 0 : meT, suit && !act.bare ? 17 : 0, null, body); if (act.after) act.after(av, crowd); return; }
-    crowd.walk(av, [[C.idle || av.idles[0], leg.t, leg.i], [walk, leg.u * (walk.frames / walk.fps), leg.w], [run, (leg.u + off + 1) * runLen(run), leg.r]], p.x, p.y, p.z, p.a, k, p.dist, suit ? 0 : meT, suit ? 17 : 0, p.aim && p.aim.on ? p.aim : null, body);
+    crowd.walk(av, [[C.idle || av.idles[0], leg.t, leg.i], [walk, leg.u * (walk.frames / walk.fps), leg.w], [run, (leg.u + off + 1) * runLen(run), leg.r]], p.x, p.y, p.z, p.a, k, p.dist, suit ? 0 : meT, suit ? 17 : 0, p.aim && p.aim.on ? p.aim : null, body, p.tilt);
     // a foot has landed when it is down after having been well up (heights are of the ankle, against the lowest it gets)
     const row = crowd.posed; if (feet.av !== av) { feet.av = av; feet.rest = 1e9; const f = crowd.frameOf(av, C.idle || av.idles[0], 0, probe); feet.rest = (footY(f, av, 'LFoot') + footY(f, av, 'RFoot')) / 2; }
     if (row) for (const s of ['LFoot', 'RFoot']) { const y = footY(row, av, s) - feet.rest; if (y > 0.055) feet[s] = true; else if (feet[s] && y < 0.03) { feet[s] = false; if (av0 > 0.4 && p.step) p.step(); } } }

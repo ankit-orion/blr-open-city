@@ -92,7 +92,7 @@ export function makePost(renderer, scene, camera, { sunDir, haze } = {}) {
   let accA = null, accB = null, hasHist = false; const accMat = mat(ACC_FRAG, { tCur: rt.texture, tHist: null, uPx: V2(), uK: 0 });
   const fit = () => { rt.setSize(size.x, size.y); aoRT.setSize(aoSize.x, aoSize.y); aoRT2.setSize(aoSize.x, aoSize.y); shaftRT.setSize(Math.ceil(size.x / 4), Math.ceil(size.y / 4)); dn.forEach((d, i) => d.setSize(Math.max(2, Math.round(size.x / (4 << i))), Math.max(2, Math.round(size.y / (4 << i))))); if (accA) { accA.setSize(size.x, size.y); accB.setSize(size.x, size.y); } hasHist = false; }; fit();
   const quad = new FullScreenQuad(aoMat), draw = (m, to) => { quad.material = m; renderer.setRenderTarget(to); quad.render(renderer); }, S = new THREE.Vector3(), F = new THREE.Vector3();
-  const api = { enabled: true, smooth: 0, shafts: 0.24, ao: aoMat.uniforms, out: outMat.uniforms, bright: brightMat.uniforms, get scale() { return scale; }, get target() { return rt; },
+  const api = { enabled: true, smooth: 0, shafts: 0.24, ao: aoMat.uniforms, out: outMat.uniforms, bright: brightMat.uniforms, get scale() { return scale; }, get target() { return rt; }, setSamples(n) { if (rt.samples === n) return; rt.samples = n; rt.dispose(); },
     setSize() { measure(); fit(); }, setScale(k) { if (k === scale) return; scale = k; measure(); fit(); },
     render() {
       if (!api.enabled) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }

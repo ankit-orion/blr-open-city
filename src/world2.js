@@ -7,6 +7,8 @@ import { makeTiles } from './tiles.js';
 import { Bike } from './bike.js';
 import { makeBigMap } from './bigmap.js';
 import { TOUCH, PHONE } from './device.js';
+import { TUNE, makeQuality } from './quality.js';
+import { NET } from './early.js';
 import { makeTouchPad } from './touchpad.js';
 import { loadFlyovers, makeFlyovers, raisedRuns } from './flyover.js';
 import { makePlaceCard } from './placecard.js';
@@ -39,7 +41,7 @@ export async function extend(ctx) {
   if (W.grass) { for (const c of W.grass.chunks) scene.add(c); state.chunks.push(...W.grass.chunks); }
   if (Q.get('litter') !== '0') { const litter = await import('./litter.js').then((m) => m.buildLitter({ roads, ground, trees: W.trees })).catch((e) => { console.warn('litter not loaded:', e.message); return null; }); if (litter) { scene.add(litter.group); W.litter = litter; } }
   W.metro = buildMetro(city); scene.add(W.metro.group); roads.metroNear = (x, z) => W.metro.near(x, z, 38);
-  const signs = makeSigns(city.meta, Q.has('lowtex') || PHONE); W.signs = signs; const props = makeProps();
+  const signs = makeSigns(city.meta, Q.has('lowtex') || NET.light); W.signs = signs; const props = makeProps();
   const far = buildFar(city); scene.add(far.group); W.far = far;
   say('Getting poles, wires and carts ready…'); await tick();
   const clutter = Q.get('clutter') === '0' ? null : await import('./clutter.js').then((m) => m.makeClutter({ meta: city.meta, uniforms, W })).catch((e) => { console.warn('clutter not loaded:', e.message); return null; });
@@ -55,6 +57,9 @@ export async function extend(ctx) {
   const startAt = Q.has('at') ? Q.get('at').split(',').map(Number) : null;
   say('Loading the streets…'); await tick(); await tiles.loadAt(startAt ? startAt[0] : 0, startAt ? startAt[1] : 0, (T) => say(STAGE[T.stage] || 'Loading the streets…'));
   window.__ride.tileMs = Math.round(performance.now() - (window.__ride.bootT0 || 0));
+  // how much is drawn, and the two buttons that say so (on the opening screen and during the ride)
+  const quality = state.graphics = makeQuality({ renderer: ctx.renderer, sun, state, post: window.__ride.post, trees: () => W.trees && W.trees.system.config, Q }); window.__ride.graphics = quality;
+  for (const id of ['gfxCover', 'gfxBtn']) { const b = document.getElementById(id); if (!b) continue; quality.onShow(() => { b.textContent = 'Graphics: ' + quality.label; }); b.addEventListener('click', () => { quality.next(); b.blur(); }); }
   const audio = await import('./audio.js').then((m) => m.makeAudio()).catch((e) => { console.warn('audio not loaded:', e.message); return null; });
 
   window.__ride.audio = audio;
@@ -148,7 +153,7 @@ export async function extend(ctx) {
   if (!Q.has('fly')) state.update = (dt) => {
     dt *= life.slow; life.update(dt / life.slow); if (bigmap && bigmap.open) return; // the ride waits while the map is open
     uniforms.uTime.value += dt; waterTime.value = uniforms.uTime.value; W.metro.update(dt, camera);
-    { const fx = Math.sin(bike.h), fz = -Math.cos(bike.h), ride = state.mode === 'ride'; tiles.update(bike.x, bike.z, ride ? fx * bike.v : 0, ride ? fz * bike.v : 0, ride ? { radius: (PHONE ? 950 : 1300) + (bike.y > 25 ? 300 : 0), budget: held ? 30 : 5 } : { radius: 1500, budget: 12 }); }
+    { const fx = Math.sin(bike.h), fz = -Math.cos(bike.h), ride = state.mode === 'ride'; tiles.update(bike.x, bike.z, ride ? fx * bike.v : 0, ride ? fz * bike.v : 0, ride ? { radius: (PHONE || TUNE.level === 'low' ? 950 : 1300) + (bike.y > 25 ? 300 : 0), budget: held ? 30 : 5 } : { radius: 1500, budget: 12 }); }
     if (state.mode === 'intro') {
       const a = state.t * 0.03 + 0.6, rad = 560, h = 330; camera.position.set(bike.x + Math.cos(a) * rad, h, bike.z + Math.sin(a) * rad * 0.8); camera.lookAt(bike.x - 40, 0, bike.z); camera.fov = 52; camera.near = 14; camera.updateProjectionMatrix(); if (window.__ride.post) window.__ride.post.smooth = 0.86; state.view = 3200; setShadow(820); sun.userData.cx = bike.x - 40; sun.userData.cz = bike.z;
     } else if (state.mode === 'land') {
@@ -162,7 +167,7 @@ export async function extend(ctx) {
       if (camera.near !== nr) { camera.near = nr; camera.updateProjectionMatrix(); if (window.__ride.post) window.__ride.post.smooth = 0; }
       /* the streets just ahead are still being built (a fast ride into a part of the city that has not arrived): the ride waits at the edge rather than run onto nothing */
       { const fx = Math.sin(bike.h), fz = -Math.cos(bike.h), la = (bike.v < 0 ? -1 : 1) * (6 + Math.abs(bike.v) * 0.25), was = held; held = !tiles.ready(bike.x + fx * la, bike.z + fz * la) || !tiles.ready(bike.x, bike.z); if (held && !was) { tiles.stats.held++; if (sayEl) { sayEl.textContent = 'Loading the streets ahead…'; sayEl.hidden = false; clearTimeout(sayT); } } else if (!held && was && sayEl) sayEl.hidden = true; }
-      if (!held) { const n = dt > 0.021 ? Math.ceil(dt / 0.017) : 1; for (let i = 0; i < n; i++) bike.update(dt / n); /* a slow computer works the ride out in the same small steps as a quick one, so it handles the same */ } bike.applyCamera(camera, dt); guns.update(dt); camera.updateMatrixWorld(); bike.sight(camera, uniforms.uSee.value); W.blast.quake(camera, dt); state.view = (PHONE ? 1100 : 1500) + Math.min(PHONE ? 300 : 900, up * 8); updateHud(dt); sinkFade(); getInNote(); if (pcard) pcard.update(dt, bike.x, bike.z, bike.h, bike.v, camera);
+      if (!held) { const n = dt > 0.021 ? Math.ceil(dt / 0.017) : 1; for (let i = 0; i < n; i++) bike.update(dt / n); /* a slow computer works the ride out in the same small steps as a quick one, so it handles the same */ } bike.applyCamera(camera, dt); guns.update(dt); camera.updateMatrixWorld(); bike.sight(camera, uniforms.uSee.value); W.blast.quake(camera, dt); state.view = (PHONE ? Math.min(1100, 1500 * TUNE.view) : 1500 * TUNE.view) + Math.min(PHONE ? 300 : 900 * TUNE.view, up * 8); updateHud(dt); sinkFade(); getInNote(); if (pcard) pcard.update(dt, bike.x, bike.z, bike.h, bike.v, camera);
     }
     if (dogs && state.mode === 'ride') dogs.update(dt, bike, camera); if (clutter) clutter.update(dt, camera); if (W.litter) W.litter.update(camera);
     if (police && state.mode === 'ride' && !held) { police.update(dt, camera); showStars(); } if (chai && state.mode === 'ride' && !held) chai.update(dt);

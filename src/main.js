@@ -6,17 +6,24 @@ import { makeGroundStore } from './ground.js';
 import { makeFacadeTextures, makeFacadeMaterial } from './facades.js';
 import { makePost } from './post.js';
 import { PHONE } from './device.js';
+import { TUNE, first } from './quality.js';
+import { early } from './early.js';
 import { splitShadows } from './shadows.js';
 import { warm, makeFeeder } from './warm.js';
 
 const Q = new URLSearchParams(location.search);
 const canvas = document.getElementById('view');
+// no 3D here (an old browser, or it is switched off): say so instead of a page that never gets ready
+{ const c = document.createElement('canvas'); let ok = null; try { ok = c.getContext('webgl2'); } catch (e) { /* none */ } if (!ok) { document.getElementById('go').textContent = 'This browser cannot show 3D'; document.getElementById('coverSub').textContent = 'The ride needs WebGL 2. Try a newer Chrome, Edge, Firefox or Safari, and check that hardware acceleration is switched on in its settings.'; throw new Error('no WebGL 2'); } const x = ok.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.get('ao') === '0', /* otherwise the smoothing is done in post.js's own buffer */ powerPreference: 'high-performance' });
 const DPR = Math.min(window.devicePixelRatio || 1, Q.has('dpr') ? +Q.get('dpr') : 1.5);
 renderer.setPixelRatio(DPR); renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace; { const tm = Q.get('tm') || 'neutral'; renderer.toneMapping = tm === 'aces' ? THREE.ACESFilmicToneMapping : tm === 'agx' ? THREE.AgXToneMapping : THREE.NeutralToneMapping; renderer.toneMappingExposure = +(Q.get('exp') || (tm === 'aces' ? 0.92 : tm === 'agx' ? 1.25 : 0.98)); }
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 setAniso(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+const LIGHT = PHONE || first(renderer, Q)[1] === 'low'; early(LIGHT);
+// the graphics card gave up (too little memory, or the computer slept): the next visit is a lighter one
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (document.getElementById('lost')) return; if (state.graphics) state.graphics.drop(); const n = document.createElement('div'); n.id = 'lost'; const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Load the ride again'; b.addEventListener('click', () => location.reload()); n.append('The graphics card stopped drawing.', b); document.body.append(n); });
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.08, 6000);
@@ -42,7 +49,7 @@ const shadows = splitShadows({ scene, renderer, sun, sunDir, state }); state.sha
 window.__ride = { scene, camera, renderer, state, THREE, sun, skyHaze };
 
 const go = document.getElementById('go');
-const say = (t) => { go.textContent = t; };
+const say = (t) => { if (go.textContent !== t) marks.push([t, Math.round(performance.now())]); go.textContent = t; }, marks = window.__ride.marks = []; // what the opening was doing, and when it began it
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 async function loadSky() {
@@ -67,7 +74,7 @@ async function boot() {
   const roads = new Roads(); const gm = makeGroundMaterials(); const store = makeGroundStore(meta), ground = { onRoad: store.onRoad, inWater: store.inWater, store };
   // far ground, so the horizon is not empty beyond the mapped area
   const far = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x6f7468 })); far.position.y = -1.5; scene.add(far); state.farPlane = far;
-  const ftex = makeFacadeTextures(Q.has('lowtex') || PHONE ? 512 : 1024, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+  const ftex = makeFacadeTextures(Q.has('lowtex') || LIGHT ? 512 : 1024, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
   const wallMat = makeFacadeMaterial(ftex); const roofMat = surface('concrete016', { size: 5, macroAmt: 0.4 }); roofMat.vertexColors = true;
   state.world = { city, roads, ground, index }; window.__ride.world = state.world; window.__ride.bootT0 = t0;
   const more = await import('./world2.js');
@@ -86,20 +93,22 @@ const feeder = makeFeeder(PHONE ? 8e5 : 1.5e6); window.__ride.feeder = feeder;
 // When a computer cannot keep up, the city is drawn a little smaller and enlarged again (the writing on the screen stays sharp); with time to
 // spare it goes back up. Some screens only show 30 pictures a second whatever is drawn (a laptop saving its battery): if drawing smaller has
 // not made it any quicker, the full picture comes back and stays for a while.
-const STEPS = [1, 0.85, 0.72, 0.6]; let level = 0, avg = 16, slow = 0, calm = 0, patience = 6, settle = 2, before = 0, up = 99, hold = 0, rest = 60; state.quality = () => STEPS[level];
+// Smaller steps first; if two of them are not enough, less is drawn (quality.js) and the picture gets its sharpness back.
+const STEPS = [1, 0.85, 0.72, 0.6]; let level = 0, avg = 16, slow = 0, calm = 0, patience = 6, settle = 2, before = 0, up = 99, hold = 0, rest = 60, busy = 5; state.quality = () => STEPS[level];
 function pace(ms, dt) {
-  if (!post || Q.has('fixed') || document.hidden || ms > 120) return; avg += (ms - avg) * 0.06; if (state.mode !== 'ride') { settle = 2; return; }
-  up += dt; if (hold > 0) { hold -= dt; return; } if (settle > 0) { settle -= dt; return; } const to = (l) => { level = l; post.setScale(STEPS[l]); settle = 1.5; slow = calm = 0; };
+  if (!post || Q.has('fixed') || document.hidden || ms > 250) return; avg += (Math.min(ms, 90) - avg) * 0.06; if (state.mode !== 'ride') { settle = 2; return; }
+  up += dt; if (hold > 0) { hold -= dt; return; } if (settle > 0) { settle -= dt; return; } const to = (l) => { level = l; post.setScale(STEPS[l]); settle = 1.5; slow = calm = 0; }, less = () => { if (!state.graphics || !state.graphics.drop()) return false; before = avg; to(Math.min(level, 1)); settle = 3; return true; };
   if (avg > 23) { calm = 0; slow += dt; if (slow < 1) return;
-    if (level < STEPS.length - 1) { if (!level) before = avg; if (up < 5) patience = Math.min(120, patience * 3); up = 99; to(level + 1); }
-    else if (avg > before * 0.9) { to(0); hold = rest; rest = Math.min(900, rest * 3); } }
+    if (level < 2) { if (!level) before = avg; if (up < 5) patience = Math.min(120, patience * 3); up = 99; to(level + 1); }
+    else if (avg > before * 0.9 && busy < 12) { to(0); hold = rest; rest = Math.min(900, rest * 3); } /* the screen's own limit: drawing less is no help */
+    else if (less()) return; else if (level < STEPS.length - 1) to(level + 1); }
   else { slow = 0; if (avg < 18.2) { calm += dt; if (level && calm > patience) { to(level - 1); up = 0; } } else calm = Math.max(0, calm - dt); } }
 // The time between two pictures is taken from the screen's own clock and rounded to its beat: measured by the program it comes out a little
 // long or short each time, and a ride that moves by that trembles although every picture is on time.
 let last = 0, owe = 0, beat = 1000 / 60, beatN = 0; const gaps = [];
 function even(d) { if (d > 4 && d < 60) { gaps.push(d); if (gaps.length > 90) gaps.shift(); if (++beatN % 30 === 0 && gaps.length > 40) beat = gaps.slice().sort((p, q) => p - q)[Math.floor(gaps.length * 0.25)]; }
   const n = Math.max(1, Math.round(d / beat)), to = n * beat; if (n > 6 || Math.abs(d - to) > beat * 0.35) return d; owe = Math.max(-beat, Math.min(beat, owe + d - to)); const back = owe * 0.05; owe -= back; return to + back; }
-function frame(now) { requestAnimationFrame(frame); const d = last ? Math.max(0, now - last) : 16; last = now; pace(d, d / 1000); tickOnce(Math.min(0.07, even(d) / 1000)); }
+function frame(now) { requestAnimationFrame(frame); const d = last ? Math.max(0, now - last) : 16; last = now; pace(d, d / 1000); const t0 = performance.now(); tickOnce(Math.min(0.07, even(d) / 1000)); busy += (performance.now() - t0 - busy) * 0.06; }
 renderer.info.autoReset = false;
 function tickOnce(dt) {
   renderer.info.reset(); state.t += dt;
@@ -114,7 +123,7 @@ function tickOnce(dt) {
   // shadow box follows the eye
   const c = camera.position; shadows.update(camera, dt);
   // show only chunks near enough to matter
-  const view = state.view; for (const g of state.chunks) { if (!g.userData.lazyM) { g.userData.lazyM = 1; if (!Object.hasOwn(g, 'updateMatrixWorld')) g.updateMatrixWorld = skipHidden; /* the trees have one of their own: it picks the ones near by to be drawn in full */ } const d = Math.hypot(g.userData.x - c.x, g.userData.z - c.z); g.visible = d < (g.userData.range || view) && d >= (g.userData.minRange || 0); }
+  const view = state.view; for (const g of state.chunks) { if (!g.userData.lazyM) { g.userData.lazyM = 1; if (!Object.hasOwn(g, 'updateMatrixWorld')) g.updateMatrixWorld = skipHidden; /* the trees have one of their own: it picks the ones near by to be drawn in full */ } const d = Math.hypot(g.userData.x - c.x, g.userData.z - c.z); g.visible = d < (g.isLOD ? g.userData.range * TUNE.parts : g.userData.range ? (g.userData.range < 1e5 ? Math.min(g.userData.range, view) : g.userData.range) : view) && d >= (g.userData.minRange || 0); }
   feeder.before(state.chunks, state.mode !== 'ride'); if (post) post.render(); else renderer.render(scene, camera); feeder.after();
 }
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (post) post.setSize(); });

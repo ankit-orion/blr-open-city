@@ -1,4 +1,5 @@
 import { THREE, hash } from './core.js';
+import { TUNE } from './quality.js';
 
 // Low blocks wherever the real city is not there: beyond the mapped area, and over the parts of it that are too far from
 // the rider to be loaded. So the city runs on to the horizon instead of stopping at an edge. The blocks stand on a fixed
@@ -38,7 +39,7 @@ export function buildFar(city) {
   // Makes at most `most` new squares a call, nearest first; returns true when there is nothing left to make.
   function update(x, z, present, most = 2) {
     ground.position.x = x; ground.position.z = z; const cx = Math.floor((x - X0) / TS), cz = Math.floor((z - Z0) / TS), want = [];
-    for (let tx = cx - 2; tx <= cx + 2; tx++) for (let tz = cz - 2; tz <= cz + 2; tz++) { const ax = X0 + tx * TS, az = Z0 + tz * TS, d = Math.hypot(Math.max(ax - x, 0, x - ax - TS), Math.max(az - z, 0, z - az - TS)); if (d < R && !(present && present(tx, tz))) want.push([d, tx + ',' + tz, tx, tz]); }
+    for (let tx = cx - 2; tx <= cx + 2; tx++) for (let tz = cz - 2; tz <= cz + 2; tz++) { const ax = X0 + tx * TS, az = Z0 + tz * TS, d = Math.hypot(Math.max(ax - x, 0, x - ax - TS), Math.max(az - z, 0, z - az - TS)); if (d < R * TUNE.far && !(present && present(tx, tz))) want.push([d, tx + ',' + tz, tx, tz]); }
     const keep = new Set(want.map((w) => w[1])); for (const k of [...squares.keys()]) if (!keep.has(k)) drop(k);
     want.sort((a, b) => a[0] - b[0]); let made = 0, left = 0; for (const w of want) { if (squares.has(w[1])) continue; if (made < most) { squares.set(w[1], make(w[2], w[3])); made++; } else left++; }
     return !left;

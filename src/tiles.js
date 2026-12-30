@@ -49,7 +49,7 @@ export function makeTiles(o) {
   function* buildSteps(T) {
     const d = T.data, rect = T.rect, inside = (x, z) => x >= rect.x0 && x < rect.x1 && z >= rect.z0 && z < rect.z1, h = T.h = { chunks: [], loose: [] }; T.stage = 'roads';
     // what is built goes into the picture a few pieces a frame (show(), below): a whole tile handed to the graphics card in one frame is a hitch
-    const add = (list) => { for (const c of list) { h.chunks.push(c); showing.push(c, T); } };
+    const add = (list) => { for (const c of list) { c.userData.fixed = true; h.chunks.push(c); showing.push(c, T); } };
     // its roads join the city's (one that a neighbouring tile already brought is the same road), and the traffic's graph
     const fresh = []; h.roads = roads.add(d.roads, fresh); if (sys.fly) sys.fly.add(fresh); const touched = sys.traffic ? sys.traffic.addRoads(fresh) : null; const rv = roads.scope(h.roads, inside);
     yield 'T1'; const city = { meta, decks: sys.fly, cells: d.cells, roads: d.roads, buildings: d.buildings, trees: d.trees, walls: d.walls, places: d.shops, landmarks: d.landmarks, things: d.things, metro: { lines: sys.metro ? sys.metro.linesFor(rect) : [], stations: [] } };
@@ -78,7 +78,9 @@ export function makeTiles(o) {
   const lean = (c) => c.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return; const g = o.geometry; if (!g || g.isInstancedBufferGeometry || KEEP.has(g) || g.userData.lean) return; g.userData.lean = true;
     if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox();
     for (const k in g.attributes) { const at = g.attributes[k]; if (at.isBufferAttribute && !at.isInstancedBufferAttribute) at.onUpload(letGo); } if (g.index) g.index.onUpload(letGo); });
-  const show = (n) => { while (n > 0 && showAt < showing.length) { const c = showing[showAt++]; let T = showing[showAt++], chunk = true; if (T === null) { T = showing[showAt++]; chunk = false; } if (T.state === 'gone') continue; lean(c); scene.add(c); if (chunk) state.chunks.push(c); n--; } if (showAt >= showing.length) { showing.length = 0; showAt = 0; } };
+  // streets and houses never move: where each piece stands is worked out once, not again for every picture
+  const NOTHING = () => {}, stay = (c) => { c.updateMatrixWorld(true); c.traverse((o) => { o.matrixAutoUpdate = false; }); c.updateMatrixWorld = NOTHING; };
+  const show = (n) => { while (n > 0 && showAt < showing.length) { const c = showing[showAt++]; let T = showing[showAt++], chunk = true; if (T === null) { T = showing[showAt++]; chunk = false; } if (T.state === 'gone') continue; lean(c); scene.add(c); if (c.userData.fixed) stay(c); if (chunk) state.chunks.push(c); n--; } if (showAt >= showing.length) { showing.length = 0; showAt = 0; } };
   // run the tile being built for about `ms` milliseconds; true when it is finished
   function work(ms) {
     if (!active) return true; const T = active, t0 = performance.now(); let t = t0, r;

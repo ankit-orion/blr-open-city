@@ -23,9 +23,9 @@ export function splitShadows({ scene, renderer, sun, sunDir, state }) {
     age += dt; let n = 0; for (const g of state.chunks) if (g.visible) n += 1 + (g.id % 97) * 0.001; const s = state.chunks.length + ':' + n.toFixed(3);
     if (Math.hypot(x - last.x, z - last.z) > (near ? STEP : half * 0.03) || half !== lastHalf || (s !== sig && age > 0.3) || age > 4) { last.set(x, 0, z); lastHalf = half; sig = s; age = 0; due = true; over(sun, x, z, dist); }
     box(move, near ? NEAR : Math.min(half, 420)); const am = near ? NEAR * 0.42 : 0; over(move, fixed ? x : c.x + fx * am, fixed ? z : c.z + fz * am, 600); }
-  const base = renderer.shadowMap.render, off = [], isStill = (g) => g.name !== 'trees' && !g.userData.moving;
+  let listOf = null, listN = -1, stillSet = null; const base = renderer.shadowMap.render, off = [], isStill = (g) => g.name !== 'trees' && !g.userData.moving;
   renderer.shadowMap.render = function (lights, sc, camera) {
-    if (sc !== scene || !lights.includes(move)) return base.call(this, lights, sc, camera); const chunks = new Set(state.chunks.filter(isStill)), hide = (still) => { for (const o of scene.children) { if (!o.visible) continue; const m = o.userData.mover; if (m) { for (const q of o.children) if (q.visible && (q !== m) === still) { q.visible = false; off.push(q); } } else if (chunks.has(o) === still) { o.visible = false; off.push(o); } } }, show = () => { for (const o of off) o.visible = true; off.length = 0; };
+    if (sc !== scene || !lights.includes(move)) return base.call(this, lights, sc, camera); if (listOf !== state.chunks || listN !== state.chunks.length) { listOf = state.chunks; listN = listOf.length; stillSet = new Set(listOf.filter(isStill)); } const chunks = stillSet, hide = (still) => { for (const o of scene.children) { if (!o.visible) continue; const m = o.userData.mover; if (m) { for (const q of o.children) if (q.visible && (q !== m) === still) { q.visible = false; off.push(q); } } else if (chunks.has(o) === still) { o.visible = false; off.push(o); } } }, show = () => { for (const o of off) o.visible = true; off.length = 0; };
     if (due || !sun.shadow.map) { due = false; info.still++; hide(false); base.call(this, [sun], sc, camera); show(); }
     info.moving++; hide(true); base.call(this, [move], sc, camera); show(); };
   return { update, info, move, again() { due = true; } };
