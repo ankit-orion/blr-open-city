@@ -50,7 +50,7 @@ const gm = new THREE.Mesh(ground, surface('asphalt030', { size: 4, color: 0x8f8d
 gm.rotation.x = -Math.PI / 2; gm.receiveShadow = true; scene.add(gm);
 
 const COLORS = { hatch: 0x9a1f1f, sedan: 0xc9cccf, suv: 0xf2f2f0, auto: 0x1f6a2e, bus: 0x2f5fa8, scooter: 0x1f6f7a, motorbike: 0x1c1d20, tempo: 0xf0f0ee, supercar: 0xb3160f, cruiser: 0x0a0a0c,
-  wedge: 0xe0a800, gt: 0x0f3d2e, crossover: 0xb5471b, classic: 0x9fb4a8, mpv: 0xf2f2f0, luxury: 0x10131a, police: 0xf4f4f2, sportbike: 0x0c3fa8, commuter: 0x14151a, escooter: 0xe8e8e4 };
+  wedge: 0xe0a800, gt: 0x0f3d2e, crossover: 0xb5471b, classic: 0x9fb4a8, mpv: 0xf2f2f0, luxury: 0x10131a, police: 0xf4f4f2, sportbike: 0x0c3fa8, commuter: 0x14151a, escooter: 0xe8e8e4, razor: 0x174a58, track: 0x2a2c30, hyper: 0xa8120f, muscle: 0x5a5d62 };
 const mats = V.createVehicleMaterials();
 const oldGlass = new THREE.MeshStandardMaterial({ color: 0x27323a, roughness: 0.04, metalness: 1, envMapIntensity: 1.5 });
 const group = new THREE.Group(); scene.add(group);

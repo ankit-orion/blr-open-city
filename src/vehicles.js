@@ -33,7 +33,7 @@ import { knuckleBuilder } from './knuckle.js';
 export { knuckleMaterials } from './knuckle.js';
 
 export const VEHICLE_KINDS = ['hatch', 'sedan', 'suv', 'auto', 'bus', 'scooter', 'motorbike', 'tempo', 'supercar', 'cruiser',
-  'wedge', 'gt', 'crossover', 'classic', 'mpv', 'luxury', 'police', 'sportbike', 'commuter', 'escooter']; // from the eleventh on: built in vehicles_more.js
+  'wedge', 'gt', 'crossover', 'classic', 'mpv', 'luxury', 'police', 'sportbike', 'commuter', 'escooter', 'razor', 'track', 'hyper', 'muscle']; // from the eleventh on: built in vehicles_more.js
 
 export const VEHICLE_PARTS = [
   { name: 'paint', attributes: ['position', 'normal'], instanceColor: true, lods: [0, 1], material: 'white clearcoat car paint, tinted per instance by the body colour' },
@@ -401,7 +401,7 @@ function finish(S, kindName, fixedDz) {
 
 // Far-away version: the reduced model with its corners gathered into a coarse grid, so
 // that small parts fall away and the big shapes stay. One part, no lining, opaque glass.
-const FAR_CELL = { hatch: 0.26, sedan: 0.26, suv: 0.27, auto: 0.22, bus: 0.42, scooter: 0.17, motorbike: 0.17, tempo: 0.25, supercar: 0.26, wedge: 0.23, gt: 0.24, crossover: 0.26, classic: 0.25, mpv: 0.27, luxury: 0.28, police: 0.27, sportbike: 0.17, commuter: 0.17, escooter: 0.17 };
+const FAR_CELL = { hatch: 0.26, sedan: 0.26, suv: 0.27, auto: 0.22, bus: 0.42, scooter: 0.17, motorbike: 0.17, tempo: 0.25, supercar: 0.26, wedge: 0.23, gt: 0.24, crossover: 0.26, classic: 0.25, mpv: 0.27, luxury: 0.28, police: 0.27, sportbike: 0.17, commuter: 0.17, escooter: 0.17, razor: 0.23, track: 0.23, hyper: 0.23, muscle: 0.25 };
 const FAR_GLASS = [0.035, 0.045, 0.055];
 function finishFar(S, kindName, dz) {
   const cell = FAR_CELL[kindName] || 0.2, inv = 1 / cell;
@@ -2693,7 +2693,7 @@ export function buildVehicleGeometry(kind, lod = 0) {
 //   length, width, widthOverall, height
 // Cached per kind.
 const PLAYER_KINDS = { supercar: true, motorbike: true, cruiser: true, hatch: true, sedan: true, suv: true, auto: true, bus: true, scooter: true, tempo: true,
-  wedge: true, gt: true, crossover: true, classic: true, mpv: true, luxury: true, police: true, sportbike: true, commuter: true, escooter: true }; // any vehicle of the street can be taken
+  wedge: true, gt: true, crossover: true, classic: true, mpv: true, luxury: true, police: true, sportbike: true, commuter: true, escooter: true, razor: true, track: true, hyper: true, muscle: true }; // any vehicle of the street can be taken
 const playerCache = new Map();
 export function buildPlayerVehicle(kind) {
   let out = playerCache.get(kind);
@@ -2731,12 +2731,12 @@ export function buildPlayerVehicle(kind) {
 // ---------------------------------------------------------------- materials
 // Number plate atlas for the `plate` part (browser only). 512 x 512, one row per kind.
 const PLATE_TEXT = { hatch: 'KA 01 MJ 4821', sedan: 'KA 03 NB 7354', suv: 'KA 05 MX 2290', auto: 'KA 02 AC 6178', bus: 'KA 57 F 3046', scooter: 'KA 04 JT 9163', motorbike: 'KA 51 HE 5507', tempo: 'KA 53 D 8842', supercar: 'KA 01 SC 0007', cruiser: 'KA 01 KH 1947',
-  wedge: 'KA 05 WG 0051', gt: 'KA 04 GR 0812', crossover: 'KA 53 MH 6027', classic: 'KA 02 P 1984', mpv: 'KA 57 A 2618', luxury: 'KA 03 MY 0100', police: 'KA 01 G 5210', sportbike: 'KA 05 LR 3990', commuter: 'KA 41 EB 7416', escooter: 'KA 51 EV 2093' };
+  wedge: 'KA 05 WG 0051', gt: 'KA 04 GR 0812', crossover: 'KA 53 MH 6027', classic: 'KA 02 P 1984', mpv: 'KA 57 A 2618', luxury: 'KA 03 MY 0100', police: 'KA 01 G 5210', sportbike: 'KA 05 LR 3990', commuter: 'KA 41 EB 7416', escooter: 'KA 51 EV 2093', razor: 'KA 03 RZ 7007', track: 'KA 05 TK 0412', hyper: 'KA 01 HY 0009', muscle: 'KA 04 MC 5005' };
 export function createPlateTexture() {
   const c = document.createElement('canvas');
-  c.width = 1024; c.height = 640; // the first ten kinds fill the 512 x 512 at the top left; the rest stand to the right of it, a 64 px row each
+  c.width = 1024; c.height = 1024; // the first ten kinds fill the 512 x 512 at the top left; the rest stand to the right of it, a 64 px row each
   const g = c.getContext('2d');
-  g.fillStyle = '#777'; g.fillRect(0, 0, 1024, 640);
+  g.fillStyle = '#777'; g.fillRect(0, 0, 1024, 1024);
   const draw = (x, y, w, h, text, yellow, twoLine) => {
     g.fillStyle = yellow ? '#f1c21a' : '#f3f3ee'; g.fillRect(x, y, w, h);
     g.strokeStyle = '#101010'; g.lineWidth = 3; g.strokeRect(x + 3.5, y + 3.5, w - 7, h - 7);
@@ -2767,7 +2767,7 @@ export function createPlateTexture() {
   });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  t.repeat.set(0.5, 0.8); t.offset.set(0, 0.2); // uv (0, 0) to (1, 1) is the first 512 x 512, as it always was
+  t.repeat.set(0.5, 0.5); t.offset.set(0, 0.5); // uv (0, 0) to (1, 1) is the first 512 x 512, as it always was
   return t;
 }
 

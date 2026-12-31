@@ -19,7 +19,7 @@ export function moreVehicles(K) {
     bright: metal(0.74, 0.75, 0.77), grey: metal(0.34, 0.345, 0.36), darkFace: metal(0.10, 0.10, 0.11), spokeSide: metal(0.075, 0.075, 0.08), gun: metal(0.24, 0.24, 0.25), gold: metal(0.62, 0.44, 0.16), burnt: metal(0.42, 0.38, 0.40),
     satin: trim(0.035, 0.036, 0.039), mesh: trim(0.009, 0.009, 0.010), slat: trim(0.045, 0.046, 0.05), blue: trim(0.012, 0.05, 0.30), white: trim(0.72, 0.72, 0.70), red: trim(0.42, 0.012, 0.012), silver: trim(0.42, 0.43, 0.45), tyreLine: trim(0.02, 0.02, 0.021),
     lens: lamp(0.05, 0.052, 0.058), led: lamp(1.0, 0.98, 0.93), ledDim: lamp(0.62, 0.63, 0.64), beam: lamp(0.75, 0.76, 0.76), tail: lamp(0.55, 0.010, 0.010), tailHi: lamp(0.92, 0.025, 0.02), tailDark: lamp(0.16, 0.005, 0.006), blueLamp: lamp(0.02, 0.09, 0.85), redLamp: lamp(0.85, 0.012, 0.012), dish: lamp(0.46, 0.47, 0.48), lensLo: lamp(0.17, 0.175, 0.185),
-    caliper: trim(0.55, 0.015, 0.012), caliperY: trim(0.70, 0.42, 0.01),
+    caliper: trim(0.55, 0.015, 0.012), caliperY: trim(0.70, 0.42, 0.01), orange: trim(0.80, 0.17, 0.02), orangeDk: trim(0.36, 0.07, 0.012), lime: trim(0.56, 0.74, 0.03),
     tan: cabin(0.22, 0.115, 0.055), cream: cabin(0.42, 0.36, 0.27), black: cabin(0.02, 0.02, 0.022), soft: cabin(0.032, 0.032, 0.035), wood: cabin(0.10, 0.042, 0.018), screen: lamp(0.012, 0.035, 0.06), needle: lamp(0.6, 0.6, 0.58), thread: cabin(0.30, 0.03, 0.02), khaki: cabin(0.14, 0.115, 0.075),
   };
 
@@ -92,7 +92,7 @@ export function moreVehicles(K) {
     const n = st.segs || 26, o2 = w / 2, rimR = r * (st.rimFrac || 0.7), W = wheelSoup(S, x, r, z), face = st.face || M.bright, dark = st.side || M.spokeSide, deep = st.deep ?? 0.09, dish = st.dish ?? 0.03;
     const at = (rho, ph, a) => [x + side * a, r + rho * Math.sin(ph), z + rho * Math.cos(ph)];
     const prof = [[0, o2 - deep], [rimR - 0.028, o2 - deep], [rimR - 0.02, o2 - 0.03], [rimR - 0.006, o2 - 0.012], [rimR + 0.004, o2 - 0.004], [rimR + 0.012, o2 - 0.006], [lerp(rimR, r, 0.45), o2 + 0.004], [r - 0.02, o2 - 0.008], [r - 0.004, o2 - 0.026], [r, o2 - 0.05], [r, -o2 + 0.045], [r - 0.02, -o2 + 0.008], [0, -o2]];
-    const tg = [T.under, dark, dark, face, face, T.tyreWall, T.tyreWall, T.tyreWall, T.tyre, T.tyre, T.tyre, T.under];
+    const lipT = st.lip || face, tg = [T.under, dark, dark, lipT, lipT, T.tyreWall, T.tyreWall, T.tyreWall, T.tyre, T.tyre, T.tyre, T.under];
     W.add(lathe(prof, x, r, z, side, n, (p) => tg[p]), 42);
     const ns = st.n || 5, rh = st.hubR || 0.05, ro = rimR - 0.012, w0 = st.w0 || 0.026, w1 = st.w1 || 0.018, out = [];
     // a spoke's front stands at depth af(rho): drawn in at the hub, out at the rim
@@ -616,7 +616,7 @@ export function moreVehicles(K) {
   // ------------------------------------------------------------------- wedge
   // Mid-engined two-seater drawn with a ruler: bonnet and screen in one line, hard creases, a scallop in the flank that ends in the
   // engine's air intake, louvres between two buttresses, a black tail with a line of light.
-  function buildWedge(S) {
+  function buildWedge(S, o = {}) {
     const LbW = 4.42, intake = [2.62, 2.69], D = {
       z0: 2.28, Lb: LbW, linear: false, crease: 40, split: ['s1', 's2', 's3', 'u1'], bow: [0.004, 0.006], gap: 0.03, arch: [[0.95, 0.345], [3.62, 0.36]], in: 0.62, flare: 0.006, lift: 0.002, round: 0.012,
       nose: [0.30, 0.8, 2], tail: [0.10, 0.4], noseOut: 0.05, tailOut: 0.03, lean: [[0.13, -0.05], [0.30, -0.02], [0.42, 0.03], [0.475, 0.045]], cowl: 1.36, header: 2.10, screenBow: 0.20, cabinEnd: 2.58, rail: 0.05,
@@ -630,7 +630,7 @@ export function moreVehicles(K) {
       pillar: [[1.2, 0.01], [1.36, 0.035], [2.1, 0.03], [2.2, 0.02], [2.7, 0.03], [4.42, 0.03]],
       hard: [0.06, 1.36, 1.40, 2.06, 2.10, 2.60, intake[0], intake[1], 2.70, 2.78, 3.95, 4.36], doors: [1.50, 2.49], soft: [0.14, 0.24, 0.36, 1.58, 1.68, 1.78, 1.88, 1.98, 2.08, 2.18, 2.28, 2.38], fill: 0.17,
       face: [0.955, 0.972], tyre: [0.245, 0.315],
-      cast: { n: 5, fork: 0.30, spread: 0.6, w0: 0.03, w1: 0.013, rimFrac: 0.79, deep: 0.13, dish: 0.035, face: M.gun, side: M.darkFace, brake: { R: 0.185, tag: M.caliperY }, loTag: M.gun, cap: M.caliperY, segs: 34 },
+      cast: { n: 5, fork: 0.30, spread: 0.6, w0: 0.03, w1: 0.013, rimFrac: 0.79, deep: 0.13, dish: 0.035, face: M.gun, side: M.darkFace, brake: { R: 0.185, tag: M.caliperY }, loTag: M.gun, cap: M.caliperY, segs: 34, ...(o.cast || {}) },
     };
     const GR = ['u1', 'gB', 'gM', 'gT'], RF = ['st', 'r1', 'r2'], LOWR = ['s0', 'a1'];
     // the scallop: the flank between its two lines sinks toward the intake and jumps out again behind it
@@ -706,8 +706,9 @@ export function moreVehicles(K) {
     } else S.plate([0, 0.50, zT(0) - 0.005], [-1, 0, 0], [0, 1, 0], 0.46, 0.115);
     S.add(slabX([[z(3.95), 0.115], [z(4.42), 0.20], [z(4.42), 0.215], [z(3.95), 0.14]], -0.72, 0.72, M.satin), 30);
     { const y = 0.225, e = h.nose(0, y)[2] + 0.014; S.plate([0, y, e + 0.0085], [1, 0, 0], norm([0, 1, 0.24]), 0.36, 0.09); S.add(box(0, y, e, 0.38, 0.105, 0.012, T.black, { rx: 0.236 }), 30); }
-    wing(S, [0.80, 0.905, z(1.62)], 0.19, T.gloss);
+    wing(S, [0.80, 0.905, z(1.62)], 0.19, o.mirror || T.gloss);
     lowCabin(S, { x: 0.33, y: 0.24, z: z(2.02), floor: 0.12, wheel: [0.36, 0.49], eye: [0.70, 0.02], dashY: 0.725, dashZ: z(1.44) - 0.10, W: 1.36, seat: M.black, accent: cabin(0.16, 0.10, 0.012) });
+    if (o.extra) o.extra(S, h, z);
     S.bodyWidth = 1.99;
   }
 
@@ -803,6 +804,211 @@ export function moreVehicles(K) {
     // the shelf behind the seats, under the long rear screen
     S.add(box(0, 0.80, z(3.62), 1.10, 0.03, 0.75, M.soft, { rx: -0.05 }), 30);
     S.bodyWidth = 1.96;
+  }
+
+  // ------------------------------------------------- wings, lines and scoops
+  // A wing across the tail: a plank of aerofoil section from o.x0 to o.x1 each side (x0 = 0: one plank from side to side), climbing
+  // toward the back by o.rise, with end plates and uprights. o.z: its middle, o.y: its underside at the front; o.struts: [[x, zFront, zBack, yFoot]].
+  function rearWing(S, o) {
+    const c = o.chord / 2, zc = o.z, y = o.y, rise = o.rise ?? 0.045, xs = (LOD ? [0, 1] : [0, 0.34, 0.67, 1]).map((t) => lerp(o.x0, o.x1, t));
+    const sect = (x) => [[zc + c, y + 0.012], [zc + c * 0.1, y + 0.036 + rise * 0.4], [zc - c, y + 0.014 + rise], [zc - c - 0.004, y + rise], [zc + c * 0.1, y + 0.008 + rise * 0.3], [zc + c, y + 0.002]].map(([zz, yy]) => [x, yy, zz]);
+    const span = o.x0 > 0 ? xs : [...xs.slice(1).reverse().map((x) => -x), ...xs], plank = loft(span.map(sect), { def: o.tag, capA: o.tag, capB: o.tag });
+    S.add(plank, 35); if (o.x0 > 0) S.add(mirrorX(plank), 35);
+    for (const sd of [1, -1]) {
+      const xe = sd * o.x1;
+      S.add(slabX([[zc + c + 0.03, y - (o.drop ?? 0.06)], [zc + c + 0.03, y + 0.05], [zc - c - 0.05, y + rise + 0.07], [zc - c - 0.05, y - 0.02]], xe - 0.007, xe + 0.007, o.plate || o.tag), 30);
+      for (const [x, zf, zb, yf] of o.struts) S.add(slabX([[zf, yf], [zc + c * 0.5, y + 0.008], [zc - c * 0.6, y + rise * 0.7], [zb, yf]], sd * x - 0.008, sd * x + 0.008, o.strut || M.satin), 30);
+      if (o.edge && !LOD) S.add(box((sd * (o.x0 + o.x1)) / 2, y + rise + 0.024, zc - c + 0.002, o.x1 - o.x0, 0.016, 0.008, o.edge), 30);
+    }
+  }
+  // thin lines of a second colour along a wedge's creases: down the bonnet, over the brow of the nose, along the sill and up the front of the intake
+  const wedgeLines = (S, h, tag) => {
+    if (LOD) return; const o = { tag, proud: 0.0025, nx: 3, walls: false };
+    both(S, h.deck, [[0.10, 0.20, 0.214], [0.5, 0.42, 0.434], [0.95, 0.565, 0.579], [1.33, 0.62, 0.634]], o);
+    both(S, h.nose, [[0.03, 0.445, 0.456], [0.5, 0.45, 0.461], [0.93, 0.454, 0.465]], o);
+    both(S, h.side, [[1.42, 0.205, 0.218], [2.2, 0.21, 0.223], [3.15, 0.222, 0.235]], { ...o, nx: 5 });
+    both(S, h.side, [[2.27, 0.23, 0.244], [2.45, 0.42, 0.434], [2.59, 0.60, 0.614]], o);
+  };
+  // an air box on the roof, its mouth over the screen's head
+  const roofScoop = (S, h, z, tag) => {
+    const y0 = h.at(2.3).top[1];
+    S.add(rbox(0, y0 - 0.025, z(2.62), 0.25, 0.14, 0.95, tag, { rx: 0.16, r: 0.035, bev: 0.03 }), 45);
+    if (!LOD) S.add(box(0, y0 + 0.052, z(2.62) + 0.474, 0.19, 0.08, 0.012, M.mesh, { rx: 0.16 }), 30);
+  };
+  // The wedge again in two more states of dress: for the road, with wheels and lines of one loud colour; and for the circuit, with a
+  // wing the width of the car, an air box on the roof, dark wheels with a line of red round the rim.
+  const buildRazor = (S) => buildWedge(S, { mirror: PAINT, cast: { face: M.orange, side: M.orangeDk, cap: M.orangeDk, loTag: M.orange, brake: { R: 0.185, tag: M.gun } }, extra: (S2, h) => wedgeLines(S2, h, M.orange) });
+  const buildTrack = (S) => buildWedge(S, { cast: { fork: 0, spread: 0.5, w0: 0.02, w1: 0.014, face: M.darkFace, side: M.spokeSide, lip: M.red, cap: M.red, loTag: M.darkFace, brake: { R: 0.185, tag: M.caliper } }, extra: (S2, h, z) => {
+    wedgeLines(S2, h, M.red); roofScoop(S2, h, z, PAINT);
+    rearWing(S2, { z: z(4.30), y: 1.17, chord: 0.36, x0: 0, x1: 0.94, rise: 0.05, tag: T.gloss, edge: M.red, struts: [[0.50, z(3.80), z(4.25), 0.88]] });
+    if (!LOD) for (const sd of [1, -1]) S2.add(box(sd * 0.75, 0.131, z(0) - 0.30, 0.10, 0.012, 0.22, M.red), 30);
+  } });
+
+  // ------------------------------------------------------------------- hyper
+  // Mid-engined two-seater all in curves: wings standing high over a sunk bonnet, a pointed beak, a waist drawn far in between the
+  // wheels, a teardrop cabin, the tail under two separate wings. Two colours: the paint above, gloss black below and down the middle.
+  function buildHyper(S) {
+    const Lh = 4.62, intake = [2.66, 2.74], BK = T.gloss, D = {
+      z0: 2.36, Lb: Lh, linear: false, crease: 50, split: ['s3', 'u1'], bow: [0.014, 0.02], gap: 0.03, arch: [[0.95, 0.35], [3.66, 0.37]], in: 0.64, flare: 0.008, lift: 0.004, round: 0.03,
+      nose: [0.46, 1.0, 1.6], tail: [0.14, 0.5], noseOut: 0.04, tailOut: 0.03, lean: [[0.12, -0.06], [0.26, -0.02], [0.36, 0.03], [0.41, 0.05]], cowl: 1.25, header: 1.95, screenBow: 0.24, cabinEnd: 2.56, rail: 0.05,
+      s0: [[0, 0.74, 0.13], [0.45, 0.90, 0.125], [0.95, 0.985, 0.12], [1.4, 0.975, 0.12], [2.9, 0.985, 0.12], [3.6, 1.0, 0.135], [4.2, 0.95, 0.22], [Lh, 0.88, 0.32]],
+      s1: [[0, 0.74, 0.27], [0.45, 0.92, 0.30], [0.95, 1.0, 0.33], [1.42, 0.93, 0.30], [2.0, 0.88, 0.31], [2.7, 0.95, 0.36], [3.6, 1.02, 0.44], [4.2, 0.98, 0.52], [Lh, 0.92, 0.58]],
+      s2: [[0, 0.72, 0.36], [0.45, 0.915, 0.50], [0.95, 1.005, 0.66], [1.42, 0.95, 0.56], [2.0, 0.93, 0.58], [2.7, 0.99, 0.66], [3.6, 1.03, 0.78], [4.2, 0.985, 0.76], [Lh, 0.92, 0.72]],
+      s3: [[0, 0.62, 0.40], [0.3, 0.80, 0.55], [0.65, 0.89, 0.70], [0.95, 0.915, 0.775], [1.4, 0.90, 0.74], [2.0, 0.89, 0.74], [2.6, 0.93, 0.84], [3.2, 0.97, 0.93], [3.7, 0.965, 0.95], [Lh, 0.88, 0.90]],
+      u1: [[0, 0.40, 0.41], [0.5, 0.52, 0.56], [0.95, 0.62, 0.68], [1.25, 0.70, 0.735], [1.95, 0.75, 0.78], [2.56, 0.73, 0.86], [3.2, 0.70, 0.90], [Lh, 0.66, 0.87]],
+      u3: [[0, 0.28, 0.414], [0.5, 0.40, 0.545], [0.95, 0.50, 0.655], [1.25, 0.66, 0.77], [1.95, 0.54, 1.06], [2.25, 0.52, 1.08], [2.6, 0.52, 1.05], [3.3, 0.54, 0.95], [4.0, 0.56, 0.875], [Lh, 0.56, 0.86]],
+      top: [[0, 0.417], [0.5, 0.55], [0.95, 0.66], [1.25, 0.78], [1.95, 1.08], [2.25, 1.10], [2.6, 1.07], [2.75, 1.0], [3.4, 0.89], [4.0, 0.855], [Lh, 0.865]],
+      pillar: [[1.1, 0.01], [1.25, 0.035], [1.95, 0.03], [2.05, 0.02], [2.7, 0.03], [4.62, 0.03]],
+      hard: [0.06, 0.12, 1.21, 1.25, 1.29, 1.91, 1.95, 2.56, intake[0], intake[1], 2.80, 4.0, 4.56], doors: [1.42, 2.49], soft: [0.2, 0.3, 0.42, 1.5, 1.6, 1.7, 1.8, 2.05, 2.15, 2.25, 2.35], fill: 0.17,
+      face: [0.985, 1.0], tyre: [0.245, 0.325],
+      cast: { n: 5, twist: 0.5, w0: 0.034, w1: 0.02, rimFrac: 0.8, deep: 0.13, dish: 0.035, face: M.darkFace, side: M.spokeSide, lip: M.red, cap: M.red, brake: { R: 0.19, tag: M.caliper }, loTag: M.darkFace, segs: 34 },
+    };
+    const GR = ['u1', 'gB', 'gM', 'gT'], RF = ['st', 'r1', 'r2'], WAIST = { a1: 1.34, s1: 1.5, a2: 1.75 };
+    D.push = (u, n, p) => { const w = { a1: 0.12, s1: 0.5, a2: 1, s2: 0.72, a3: 0.2 }[n]; if (!w || u < 1.5 || u > intake[1] - 0.001) return null; const t = clamp((u - 1.5) / (intake[0] - 1.5), 0, 1); return [p[0] - 0.15 * w * t * t * (1.6 - 0.6 * t), p[1], p[2]]; };
+    D.tag = (u, n, lo) => {
+      if (['c0', 'in', 'well'].includes(n)) return T.under;
+      if (n === 'lip') return M.satin;
+      const door = !lo && D.doors.some((d) => u > d && u < d + 0.007);
+      if (u > intake[0] && u < intake[1] && ['s1', 'a2', 's2', ...(lo ? [] : ['a1', 'a3'])].includes(n)) return M.mesh;
+      if (['s0', 'a1', 's1', 'a2'].includes(n)) return door ? T.gap : n === 's0' || (u > (lo ? 1.34 : WAIST[n]) && u < 3.25) ? BK : PAINT; // the dark waist, its front edge leaning back
+      if (GR.includes(n)) { if (u > 1.25 && u < 2.56) { const edge = !lo && (u < 1.29 || u > 2.54 || n === 'u1' || n === 'gT'); return edge ? T.gloss : GLASS; } return door ? T.gap : PAINT; }
+      if (RF.includes(n) || n === 'u4') {
+        if (u < 1.21) return u > 0.12 ? BK : PAINT; // the bonnet's dark middle
+        if (u > 1.25 && u < 1.95) return (n === 'u4' && !lo) || (!lo && (u < 1.29 || u > 1.91)) ? T.gloss : GLASS;
+        if (u > 2.80 && u < 4.0) return n === 'u4' && !lo ? T.gloss : M.mesh;
+        return PAINT;
+      }
+      return door ? T.gap : PAINT;
+    };
+    const h = lowBody(S, D), z = h.zOf;
+    lowWheels(S, D);
+    // nose: a beak in the body's colour between two dark mouths, a red blade in each, a red splitter with its ends turned up
+    endFace(S, h, h.noseH, 1, { cols: LOD ? [-1, 0, 1] : [-1, -0.75, -0.4, 0, 0.4, 0.75, 1], out: D.noseOut, tag: (n) => (n === 'lip' ? M.satin : PAINT) }, 30);
+    both(S, h.nose, [[0.16, 0.21, 0.255], [0.30, 0.17, 0.315], [0.80, 0.16, 0.345], [0.95, 0.19, 0.31]], { tag: M.mesh, proud: 0.004, nx: 3 });
+    const zN = (x) => z(0) - 0.46 * Math.pow(Math.abs(x) / 0.9, 1.6) + 0.04 * (1 - sq(x / 0.8));
+    { const xs = LOD ? [-0.84, 0, 0.84] : [-0.86, -0.7, -0.45, -0.2, 0, 0.2, 0.45, 0.7, 0.86]; S.add(loft(xs.map((x) => { const e = zN(x) + 0.05; return [[e, 0.092], [e - 0.02, 0.106], [e - 0.4, 0.118], [e - 0.4, 0.085], [e - 0.02, 0.085]].map(([zz, y]) => [x, y, zz]); }), { def: M.red, capA: M.red, capB: M.red }), 35); }
+    const wingAt = (u, f) => { const P = h.at(u), a = P.s2, b = P.s3, c = P.u1; return f < 0 ? lerp3(b, a, -f) : lerp3(b, c, f); }; wingAt.breaks = h.us;
+    both(S, wingAt, [[0.20, -0.50, -0.16], [0.36, -0.36, 0.02], [0.56, -0.16, 0.12], [0.72, -0.02, 0.10]], { tag: LOD ? M.lensLo : M.lens, edge: T.gloss, proud: 0.003, nx: 3, ny: 3, crease: 24, cen: [0, 0.3, 1.2] });
+    if (!LOD) {
+      both(S, h.nose, [[0.30, 0.232, 0.24], [0.93, 0.25, 0.258]], { tag: M.red, proud: 0.016, nx: 4 });
+      for (const sd of [1, -1]) S.add(slabX([[zN(0.86) + 0.05, 0.09], [zN(0.86) - 0.02, 0.24], [zN(0.86) - 0.32, 0.20], [zN(0.86) - 0.32, 0.09]], sd * 0.86 - 0.008, sd * 0.86 + 0.008, M.red), 30);
+      both(S, wingAt, [[0.22, -0.44, -0.39], [0.36, -0.30, -0.25], [0.56, -0.10, -0.05], [0.70, 0.02, 0.07]], { tag: M.led, proud: 0.006, nx: 3, cen: [0, 0.3, 1.2] });
+      both(S, wingAt, [[0.40, -0.16, -0.06], [0.47, -0.10, 0.0]], { tag: M.beam, edge: C.chrome, proud: 0.007, nx: 1, ny: 2, cen: [0, 0.3, 1.2] });
+      // red lines: the edge of the dark bonnet, the sill, the front of the intake
+      const ln = { tag: M.red, proud: 0.0025, nx: 4, walls: false };
+      both(S, h.side, [[1.42, 0.165, 0.174], [2.2, 0.165, 0.174], [3.2, 0.18, 0.189]], { ...ln, nx: 5 });
+      both(S, h.side, [[2.30, 0.20, 0.21], [2.48, 0.40, 0.41], [2.63, 0.60, 0.61]], ln);
+      const w = (u, x) => { const p = h.deck(u, Math.abs(x)); return [Math.sign(x) * p[0], p[1] + 0.012, p[2]]; };
+      S.add(pipe([w(1.28, -0.40), w(1.33, -0.12), w(1.34, 0.2)], 0.007, 4, T.black), 30);
+      both(S, h.side, [[2.24, 0.64, 0.66], [2.40, 0.655, 0.675]], { tag: T.gap, proud: 0.002, nx: 2 });
+    }
+    // two wings, each on its own upright
+    rearWing(S, { z: z(4.38), y: 1.10, chord: 0.34, x0: 0.13, x1: 0.97, rise: 0.05, tag: BK, plate: M.red, edge: M.red, struts: [[0.52, z(3.95), z(4.36), 0.86]] });
+    // tail: black panel under an overhanging edge, one line of light, the pipes in the middle, fins below
+    const TC = LOD ? [-1, 0, 1] : [-1, -0.95, -0.6, -0.3, 0, 0.3, 0.6, 0.95, 1];
+    endFace(S, h, h.tailH, -1, { cols: TC, out: D.tailOut, tag: (n, a) => { if (n === 'lip') return M.satin; if (['s0', 'a1', 's1', 'a2'].includes(n)) return a > 0.95 ? PAINT : LOD ? M.mesh : { tag: M.mesh, recess: 0.06, wall: M.satin }; if (['s2', 'a3'].includes(n)) return a > 0.95 ? PAINT : T.gloss; return PAINT; } }, 28);
+    const zT = (x) => z(Lh) + 0.14 * sq(x / 0.9) - 0.03 * (1 - sq(x / 0.9));
+    const tl = (pts, wd, tag, d) => { for (const sd of [1, -1]) { const rings = pts.map(([x, y]) => { const e = zT(x) - 0.004; return [[sd * x, y - wd, e], [sd * x, y + wd, e], [sd * x, y + wd, e - d], [sd * x, y - wd, e - d]]; }); S.add(loft(rings, { def: tag, capA: tag, capB: tag }), 30); } };
+    tl(LOD ? [[0.25, 0.80], [0.86, 0.80]] : [[0.0, 0.80], [0.5, 0.80], [0.70, 0.815], [0.88, 0.84]], LOD ? 0.02 : 0.008, LOD ? L.tail : M.tailHi, 0.012);
+    if (!LOD) {
+      for (const sd of [1, -1]) S.add(loft([[0.03, 1], [-0.06, 1], [-0.063, 0.84], [-0.01, 0.84]].map(([d, k]) => circle([sd * 0.085, 0.60, zT(0) + d], [1, 0, 0], [0, 1, 0], 0.062 * k, 10)), { tag: (s) => (s === 2 ? T.gap : M.burnt), capB: T.gap }), 28);
+      S.plate([0, 0.44, zT(0) + 0.012], [-1, 0, 0], [0, 1, 0], 0.46, 0.115); S.add(box(0, 0.44, zT(0) + 0.022, 0.49, 0.14, 0.014, T.black), 30);
+      for (const x of [0.2, 0.42, 0.64]) for (const sd of [1, -1]) S.add(slabX([[z(4.2), 0.13], [z(4.64), 0.21], [z(4.65), 0.38], [z(4.56), 0.39]], sd * x - 0.006, sd * x + 0.006, M.red), 30);
+    } else S.plate([0, 0.44, zT(0) - 0.005], [-1, 0, 0], [0, 1, 0], 0.46, 0.115);
+    S.add(slabX([[z(4.15), 0.115], [z(4.62), 0.21], [z(4.62), 0.225], [z(4.15), 0.14]], -0.74, 0.74, M.satin), 30);
+    { const y = 0.215, e = h.nose(0, y)[2] + 0.014; S.plate([0, y, e + 0.0085], [1, 0, 0], norm([0, 1, 0.24]), 0.36, 0.09); S.add(box(0, y, e, 0.38, 0.105, 0.012, T.black, { rx: 0.236 }), 30); }
+    wing(S, [0.79, 0.875, z(1.50)], 0.19, PAINT);
+    lowCabin(S, { x: 0.33, y: 0.24, z: z(1.91), floor: 0.12, wheel: [0.36, 0.49], eye: [0.70, 0.02], dashY: 0.70, dashZ: z(1.33) - 0.10, W: 1.30, seat: M.black, accent: cabin(0.30, 0.02, 0.02) });
+    S.bodyWidth = 2.06;
+  }
+
+  // ------------------------------------------------------------------ muscle
+  // Front-engined coupe with a square jaw: an upright nose with two wide grilles, a long flat bonnet with a rise down its middle,
+  // a fastback roof ending in a kicked-up tail with a low wing over it. Trim lines, mirrors and brakes in one loud colour.
+  function buildMuscle(S) {
+    const Lm = 4.80, D = {
+      z0: 2.42, Lb: Lm, crease: 44, bow: [0.01, 0.014], gap: 0.034, arch: [[0.93, 0.36], [3.74, 0.365]], in: 0.62, flare: 0.006, lift: 0.006, round: 0.03,
+      nose: [0.17, 0.6, 2.4], tail: [0.12, 0.5], noseOut: 0.04, tailOut: 0.03, lean: [[0.2, -0.05], [0.4, -0.01], [0.6, 0.03], [0.74, 0.045]], cowl: 1.95, header: 2.58, screenBow: 0.15, cabinEnd: 3.55, rail: 0.05,
+      s0: [[0, 0.84, 0.19], [0.4, 0.92, 0.165], [0.93, 0.945, 0.16], [1.5, 0.945, 0.155], [3.1, 0.945, 0.155], [3.74, 0.955, 0.165], [4.3, 0.93, 0.24], [Lm, 0.88, 0.33]],
+      s1: [[0, 0.85, 0.36], [0.4, 0.935, 0.37], [0.93, 0.965, 0.38], [1.5, 0.94, 0.34], [2.4, 0.925, 0.34], [3.1, 0.94, 0.37], [3.74, 0.98, 0.45], [4.3, 0.955, 0.50], [Lm, 0.90, 0.52]],
+      s2: [[0, 0.84, 0.58], [0.4, 0.935, 0.66], [0.93, 0.97, 0.73], [1.5, 0.955, 0.72], [2.4, 0.945, 0.72], [3.1, 0.96, 0.75], [3.74, 0.99, 0.82], [4.3, 0.955, 0.81], [Lm, 0.89, 0.79]],
+      s3: [[0, 0.78, 0.70], [0.3, 0.85, 0.77], [0.65, 0.885, 0.83], [0.95, 0.89, 0.865], [1.5, 0.875, 0.875], [2.2, 0.865, 0.885], [2.8, 0.87, 0.90], [3.4, 0.895, 0.945], [3.8, 0.89, 0.955], [4.4, 0.84, 0.95], [Lm, 0.80, 0.935]],
+      u1: [[0, 0.62, 0.725], [0.5, 0.68, 0.81], [0.95, 0.70, 0.865], [1.5, 0.715, 0.895], [1.95, 0.73, 0.905], [2.5, 0.76, 0.915], [3.0, 0.745, 0.94], [3.5, 0.70, 0.985], [4.0, 0.66, 0.995], [Lm, 0.62, 0.975]],
+      u3: [[0, 0.50, 0.735], [0.5, 0.56, 0.825], [0.95, 0.60, 0.88], [1.5, 0.63, 0.915], [1.95, 0.69, 0.945], [2.58, 0.585, 1.30], [2.85, 0.57, 1.335], [3.2, 0.56, 1.30], [3.6, 0.55, 1.19], [4.0, 0.55, 1.08], [4.4, 0.55, 1.01], [Lm, 0.54, 0.985]],
+      top: [[0, 0.745], [0.5, 0.855], [0.95, 0.915], [1.5, 0.955], [1.95, 0.965], [2.58, 1.325], [2.9, 1.37], [3.2, 1.355], [3.6, 1.26], [4.1, 1.10], [4.4, 1.025], [Lm, 1.0]],
+      pillar: [[1.8, 0.01], [1.95, 0.03], [2.58, 0.03], [2.68, 0.015], [3.1, 0.03], [4.15, 0.03], [4.3, 0.02]],
+      hard: [0.05, 1.95, 1.99, 2.54, 2.58, 3.08, 3.12, 3.42, 3.55, 4.08, 4.12], doors: [1.86, 3.06], soft: [0.12, 0.22, 0.34], fill: 0.20,
+      face: [0.955, 0.972], tyre: [0.265, 0.305],
+      cast: { n: 5, fork: 0, spread: 0.5, w0: 0.02, w1: 0.014, rimFrac: 0.78, deep: 0.12, dish: 0.04, face: M.darkFace, side: M.spokeSide, cap: M.lime, brake: { R: 0.185, tag: M.lime }, loTag: M.darkFace, segs: 34 },
+    };
+    const GR = ['u1', 'gB', 'gM', 'gT'], RF = ['st', 'r1', 'r2'];
+    D.tag = (u, n, lo) => {
+      if (['c0', 'in', 'well'].includes(n)) return T.under;
+      if (n === 'lip') return M.satin;
+      const door = !lo && D.doors.some((d) => u > d && u < d + 0.007);
+      if (GR.includes(n)) {
+        if (u > 1.99 && u < 3.42) { const edge = !lo && (u < 2.03 || u > 3.40 || (u > 3.04 && u < 3.08) || n === 'u1' || n === 'gT'); return edge ? T.gloss : GLASS; }
+        return door ? T.gap : PAINT;
+      }
+      if (RF.includes(n) || (lo && n === 'u4')) {
+        if (u > 1.95 && u < 2.58) return !lo && (u < 1.99 || u > 2.54) ? T.gloss : GLASS;
+        if (u > 3.12 && u < 4.12) return !lo && u > 4.08 ? T.gloss : GLASS;
+        return PAINT;
+      }
+      if (n === 'u4' && ((u > 1.95 && u < 2.58) || (u > 3.12 && u < 4.12))) return T.gloss;
+      return door ? T.gap : PAINT;
+    };
+    const h = lowBody(S, D), z = h.zOf;
+    lowWheels(S, D);
+    // nose: a wide grille between the lamps, a wider mouth under it, corner ducts, a splitter with a bright front edge
+    endFace(S, h, h.noseH, 1, { cols: LOD ? [-1, 0, 1] : [-1, -0.75, -0.4, 0, 0.4, 0.75, 1], out: D.noseOut, tag: (n) => (n === 'lip' ? M.satin : PAINT) }, 46);
+    const sym = (A) => [...A.slice(1).reverse().map(([a, p, q]) => [-a, p, q]), ...A];
+    for (const A of [[[0, 0.475, 0.625], [0.40, 0.475, 0.625], [0.56, 0.50, 0.615], [0.63, 0.545, 0.60]], [[0, 0.225, 0.405], [0.45, 0.225, 0.405], [0.62, 0.25, 0.395], [0.70, 0.30, 0.37]]]) {
+      if (!LOD) patch(S, h.nose, 1, sym(A).map(([a, p, q]) => [a * 1.03, p - 0.01, q + 0.01]), { tag: T.gloss, proud: 0.006, nx: 2 });
+      patch(S, h.nose, 1, sym(A), { tag: M.mesh, proud: 0.0085, nx: 2, walls: false });
+    }
+    both(S, h.nose, [[0.66, 0.535, 0.61], [0.80, 0.53, 0.625], [0.95, 0.56, 0.63]], { tag: LOD ? M.lensLo : M.lens, edge: T.gloss, proud: 0.004, nx: 2, ny: 2 });
+    if (!LOD) {
+      for (const y of [0.515, 0.55, 0.585]) patch(S, h.nose, 1, [[-0.55, y - 0.003, y + 0.003], [0.55, y - 0.003, y + 0.003]], { tag: M.slat, proud: 0.014, nx: 6 });
+      for (const y of [0.27, 0.315, 0.36]) patch(S, h.nose, 1, [[-0.6, y - 0.003, y + 0.003], [0.6, y - 0.003, y + 0.003]], { tag: M.slat, proud: 0.014, nx: 6 });
+      both(S, h.nose, [[0.67, 0.538, 0.548], [0.80, 0.534, 0.544], [0.95, 0.563, 0.573]], { tag: M.led, proud: 0.009, nx: 2 });
+      both(S, h.nose, [[0.72, 0.562, 0.606], [0.80, 0.56, 0.612], [0.88, 0.572, 0.614]], { tag: M.beam, edge: C.chrome, proud: 0.008, nx: 1, ny: 2 });
+      both(S, h.nose, [[0.76, 0.23, 0.36], [0.86, 0.225, 0.385], [0.96, 0.25, 0.37]], { tag: M.mesh, proud: 0.005, nx: 2 });
+    }
+    const zN = (x) => z(0) - 0.17 * Math.pow(Math.abs(x) / 0.9, 2.4) + 0.06 * (1 - sq(x / 0.85));
+    { const xs = LOD ? [-0.86, 0, 0.86] : [-0.88, -0.62, -0.3, 0, 0.3, 0.62, 0.88]; S.add(loft(xs.map((x) => { const e = zN(x) + 0.03; return [[e, 0.132], [e - 0.02, 0.146], [e - 0.35, 0.152], [e - 0.35, 0.125], [e - 0.02, 0.125]].map(([zz, y]) => [x, y, zz]); }), { tag: (s, i) => (i === 0 || i === 4 ? M.lime : M.satin), capA: M.satin, capB: M.satin }), 35); }
+    if (!LOD) {
+      // bonnet: shut line, two outlets
+      for (const sd of [1, -1]) patch(S, h.deck, sd, [[0.26, 0, 0.56], [0.266, 0, 0.56]], { tag: T.gap, proud: 0.0012, nx: 1, ny: 5, walls: false });
+      both(S, h.deck, [[0.95, 0.20, 0.30], [1.02, 0.18, 0.34], [1.36, 0.20, 0.345], [1.43, 0.23, 0.32]], { tag: M.mesh, proud: 0.002, nx: 2 });
+      // a scoop ahead of the rear wheel with a bright blade at its front, a bright line along the sill
+      both(S, h.side, [[3.10, 0.50, 0.66], [3.20, 0.49, 0.70], [3.31, 0.50, 0.71]], { tag: M.mesh, proud: 0.004, nx: 2, ny: 2 });
+      both(S, h.side, [[3.07, 0.49, 0.67], [3.10, 0.48, 0.71]], { tag: M.lime, proud: 0.012, nx: 1, ny: 2 });
+      both(S, h.side, [[1.40, 0.20, 0.214], [3.28, 0.20, 0.214]], { tag: M.lime, proud: 0.017, nx: 6 });
+      both(S, h.side, [[2.80, 0.775, 0.797], [2.98, 0.78, 0.802]], { tag: T.gap, proud: 0.002, nx: 2 });
+      const w = (u, x) => { const p = h.deck(u, Math.abs(x)); return [Math.sign(x) * p[0], p[1] + 0.012, p[2]]; };
+      S.add(pipe([w(1.98, -0.54), w(2.035, -0.26), w(2.04, 0.02)], 0.007, 4, T.black), 30); S.add(pipe([w(1.97, -0.03), w(2.025, 0.25), w(2.03, 0.52)], 0.007, 4, T.black), 30);
+    }
+    both(S, h.side, [[1.38, 0.16, 0.20], [3.30, 0.16, 0.20]], { tag: M.satin, proud: 0.016, nx: 6 });
+    // tail: a black panel with the lamps in it, a kicked-up lip, a low wing, pipes at the corners
+    const TC = LOD ? [-1, 0, 1] : [-1, -0.93, -0.6, -0.3, 0, 0.3, 0.6, 0.93, 1];
+    endFace(S, h, h.tailH, -1, { cols: TC, out: D.tailOut, tag: (n, a) => (['lip', 's0', 'a1'].includes(n) ? M.satin : ['s2', 'a3'].includes(n) && a < 0.93 ? T.gloss : PAINT) }, 46);
+    const zT = (x) => z(Lm) + 0.12 * sq(x / 0.9) - 0.03 * (1 - sq(x / 0.82));
+    const bar = (pts, wd, tag, d, e0 = 0) => { for (const sd of [1, -1]) S.add(loft(pts.map(([x, y, k = 1]) => { const e = zT(x) + e0; return [[sd * x, y - wd * k, e + 0.01], [sd * x, y + wd * k, e + 0.01], [sd * x, y + wd * k, e - d], [sd * x, y - wd * k, e - d]]; }), { def: tag, capA: tag, capB: tag }), 30); };
+    bar([[0.30, 0.865], [0.56, 0.866], [0.80, 0.868]], 0.032, LOD ? L.tail : M.tailDark, 0.010);
+    if (!LOD) { bar([[0.32, 0.878], [0.56, 0.879], [0.79, 0.881]], 0.007, M.tailHi, 0.014); bar([[0.32, 0.852], [0.56, 0.853], [0.79, 0.855]], 0.007, M.tail, 0.014); }
+    { const xs = LOD ? [-0.74, 0, 0.74] : [-0.78, -0.55, -0.28, 0, 0.28, 0.55, 0.78]; S.add(loft(xs.map((x) => { const e = zT(x), y = 1.012 - 0.07 * sq(x / 0.8); return [[e + 0.26, y - 0.004], [e - 0.02, y + 0.034], [e - 0.026, y + 0.024], [e + 0.04, y - 0.05], [e + 0.26, y - 0.05]].map(([zz, yy]) => [x, yy, zz]); }), { def: PAINT, capA: PAINT, capB: PAINT }), 35); }
+    rearWing(S, { z: z(Lm) + 0.12, y: 1.12, chord: 0.26, x0: 0, x1: 0.86, rise: 0.035, drop: 0.04, tag: T.gloss, edge: M.lime, struts: [[0.46, z(Lm) + 0.27, z(Lm) + 0.05, 0.97]] });
+    S.plate([0, 0.62, zT(0) - 0.012], [-1, 0, 0], [0, 1, 0], 0.46, 0.115); if (!LOD) S.add(box(0, 0.62, zT(0) - 0.002, 0.50, 0.14, 0.016, T.black), 30);
+    if (!LOD) {
+      for (const sd of [1, -1]) for (const x of [0.50, 0.63]) S.add(loft([[0.08, 1], [-0.04, 1], [-0.044, 0.86], [0.02, 0.86]].map(([d, k]) => circle([sd * x, 0.36, zT(x) + d], [1, 0, 0], [0, 1, 0], 0.05 * k, 14)), { tag: (s) => (s === 2 ? T.gap : M.gun), capB: T.gap }), 40);
+      for (const x of [-0.27, -0.09, 0.09, 0.27]) S.add(slabX([[z(4.4), 0.17], [zT(0) - 0.02, 0.25], [zT(0) + 0.02, 0.38], [z(4.6), 0.31]], x - 0.006, x + 0.006, M.satin), 30);
+    }
+    { const e = h.nose(0, 0.43)[2] + 0.02; S.plate([0, 0.43, e + 0.012], [1, 0, 0], [0, 1, 0], 0.42, 0.105); S.add(box(0, 0.43, e + 0.003, 0.44, 0.12, 0.014, T.black), 30); }
+    wing(S, [0.80, 0.99, z(2.12)], 0.19, M.lime);
+    lowCabin(S, { x: 0.36, y: 0.42, z: z(2.80), floor: 0.165, wheel: [0.30, 0.50], eye: [0.72, 0.08], dashY: 0.90, dashZ: z(2.11) - 0.06, W: 1.36, seat: M.black, accent: cabin(0.05, 0.05, 0.055) });
+    S.add(box(0, 0.88, z(3.78), 1.10, 0.03, 0.8, M.soft, { rx: -0.05 }), 30);
+    S.bodyWidth = 1.98;
   }
 
   // ------------------------------------------------------------ two-wheelers
@@ -1050,5 +1256,5 @@ export function moreVehicles(K) {
 
   // every builder reads the level of detail that vehicles.js is building at
   const wrap = (f) => (S) => { LOD = K.lod(); f(S); };
-  return { wedge: wrap(buildWedge), gt: wrap(buildGt), crossover: wrap(buildCrossover), classic: wrap(buildClassic), mpv: wrap(buildMpv), luxury: wrap(buildLuxury), police: wrap(buildPolice), sportbike: wrap(buildSportbike), commuter: wrap(buildCommuter), escooter: wrap(buildEscooter) };
+  return { razor: wrap(buildRazor), track: wrap(buildTrack), hyper: wrap(buildHyper), muscle: wrap(buildMuscle), wedge: wrap(buildWedge), gt: wrap(buildGt), crossover: wrap(buildCrossover), classic: wrap(buildClassic), mpv: wrap(buildMpv), luxury: wrap(buildLuxury), police: wrap(buildPolice), sportbike: wrap(buildSportbike), commuter: wrap(buildCommuter), escooter: wrap(buildEscooter) };
 }
