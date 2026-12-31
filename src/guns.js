@@ -1,5 +1,6 @@
 import { THREE, clamp, damp, hash, pip, wrapPi } from './core.js';
 import { KERB } from './ground.js';
+import { makeGunModels } from './gunmodels.js';
 
 // The guns: a pistol and a small machine pistol, both drawn here from scratch and no maker's. G takes one out or puts it away; the view
 // goes over the rider's shoulder, the mouse aims and its button fires. This file decides where a shot goes and what it does there; the arm
@@ -16,67 +17,8 @@ export const GUNS = [
 ];
 const RANGE = 160, STEP = 0.34;
 
-function materials() { const std = (color, roughness, metalness) => new THREE.MeshStandardMaterial({ color, roughness, metalness }); return { steel: std(0x24262a, 0.34, 0.9), poly: std(0x121314, 0.62, 0.05), bright: std(0x8d9196, 0.28, 1), dark: std(0x050506, 0.9, 0), sight: std(0xe9e6dc, 0.5, 0), wood: std(0x4a2a16, 0.5, 0.02), lens: std(0x16324a, 0.08, 0.9) }; }
-// a flat outline (z along the barrel, y up) given thickness, with its edges broken
-function plate(pts, w, mat, bevel = 0.0016, x = 0) { const s = new THREE.Shape(); pts.forEach((p, i) => (i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1]))); const g = new THREE.ExtrudeGeometry(s, { depth: w - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, steps: 1 }); g.translate(0, 0, -(w - bevel * 2) / 2); g.rotateY(-Math.PI / 2); g.translate(x, 0, 0); const m = new THREE.Mesh(g, mat); m.castShadow = true; return m; }
-const tube = (r, l, mat, y, z, r2 = r) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, l, 18), mat); m.rotation.x = Math.PI / 2; m.position.set(0, y, z); m.castShadow = true; return m; };
-const guard = (M, y, z, r) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0032, 8, 22, Math.PI * 1.15), M.poly); m.rotation.set(0, Math.PI / 2, 0); m.rotation.z = Math.PI * 0.93; m.position.set(0, y, z); return m; };
-// origin: the middle of the grip; +z the way it shoots
-function pistol(M) { const g = new THREE.Group(), slide = new THREE.Group();
-  g.add(plate([[-0.034, 0.03], [-0.052, -0.066], [-0.012, -0.071], [0.004, -0.004], [0.018, 0.018], [0.118, 0.018], [0.12, 0.032], [-0.046, 0.034]], 0.026, M.poly)); // grip and frame
-  for (let i = 0; i < 6; i++) g.add(plate([[-0.043 - i * 0.0018, 0.004 - i * 0.0105], [-0.043 - i * 0.0018, -0.001 - i * 0.0105], [-0.008 - i * 0.0018, -0.003 - i * 0.0105], [-0.008 - i * 0.0018, 0.002 - i * 0.0105]], 0.0275, M.dark, 0.0008)); // ribs of the grip
-  g.add(plate([[-0.056, -0.066], [-0.054, -0.073], [-0.008, -0.079], [-0.008, -0.071]], 0.028, M.poly)); // floor of the magazine
-  slide.add(plate([[-0.056, 0.036], [-0.054, 0.058], [-0.048, 0.063], [0.124, 0.063], [0.13, 0.057], [0.13, 0.036]], 0.024, M.steel, 0.002));
-  for (let i = 0; i < 6; i++) slide.add(plate([[-0.05 + i * 0.006, 0.04], [-0.047 + i * 0.006, 0.04], [-0.045 + i * 0.006, 0.059], [-0.048 + i * 0.006, 0.059]], 0.0252, M.dark, 0.0004));
-  slide.add(plate([[0.034, 0.05], [0.034, 0.0645], [0.066, 0.0645], [0.066, 0.05]], 0.012, M.bright, 0.0006, -0.0065)); // the port, on its right
-  slide.add(plate([[-0.05, 0.063], [-0.05, 0.069], [-0.042, 0.069], [-0.042, 0.063]], 0.014, M.dark, 0.0005), plate([[0.115, 0.063], [0.117, 0.068], [0.122, 0.068], [0.122, 0.063]], 0.004, M.sight, 0.0004)); // sights
-  g.add(slide, tube(0.0068, 0.02, M.bright, 0.05, 0.124), tube(0.0045, 0.021, M.dark, 0.05, 0.1245), guard(M, 0.004, 0.028, 0.021), plate([[0.016, 0.016], [0.013, -0.006], [0.02, -0.009], [0.023, 0.016]], 0.006, M.dark, 0.0008));
-  g.userData = { slide, throw: 0.03, muzzle: new THREE.Vector3(0, 0.05, 0.14), port: new THREE.Vector3(-0.016, 0.062, 0.05) }; return g; }
-function smg(M) { const g = new THREE.Group(), slide = new THREE.Group();
-  g.add(plate([[-0.026, 0.024], [-0.04, -0.07], [0.0, -0.074], [0.012, 0.024]], 0.03, M.poly)); // grip
-  g.add(plate([[-0.03, -0.07], [-0.036, -0.165], [-0.006, -0.168], [-0.002, -0.07]], 0.022, M.steel, 0.0012)); // the long magazine through it
-  for (let i = 0; i < 4; i++) g.add(plate([[-0.034 - i * 0.001, -0.09 - i * 0.018], [-0.034 - i * 0.001, -0.093 - i * 0.018], [-0.005 - i * 0.001, -0.095 - i * 0.018], [-0.005 - i * 0.001, -0.092 - i * 0.018]], 0.0232, M.dark, 0.0004));
-  g.add(plate([[-0.1, 0.022], [-0.104, 0.07], [-0.096, 0.078], [0.15, 0.078], [0.158, 0.07], [0.158, 0.03], [0.15, 0.022]], 0.036, M.steel, 0.003)); // receiver
-  g.add(plate([[0.05, 0.004], [0.05, 0.028], [0.15, 0.028], [0.15, 0.014], [0.14, 0.004]], 0.031, M.poly, 0.003)); // fore-end
-  for (let i = 0; i < 5; i++) g.add(plate([[0.07 + i * 0.016, 0.042], [0.07 + i * 0.016, 0.06], [0.077 + i * 0.016, 0.06], [0.077 + i * 0.016, 0.042]], 0.0372, M.dark, 0.0005)); // cooling slots
-  g.add(tube(0.0095, 0.05, M.steel, 0.05, 0.18, 0.0085), tube(0.005, 0.0505, M.dark, 0.05, 0.1805), guard(M, 0.0, 0.032, 0.022), plate([[0.02, 0.018], [0.017, -0.006], [0.024, -0.009], [0.028, 0.018]], 0.006, M.dark, 0.0008));
-  for (const sd of [-1, 1]) g.add(plate([[-0.104, 0.06], [-0.104, 0.066], [0.02, 0.0885], [0.02, 0.0825]], 0.005, M.steel, 0.0008, sd * 0.014)); g.add(plate([[-0.112, 0.022], [-0.112, 0.07], [-0.102, 0.07], [-0.102, 0.022]], 0.034, M.steel, 0.0015)); // the wire stock, folded forward over the top
-  slide.add(plate([[0.02, 0.05], [0.02, 0.066], [0.062, 0.066], [0.062, 0.05]], 0.008, M.bright, 0.0006, -0.0155), plate([[0.036, 0.078], [0.036, 0.09], [0.048, 0.09], [0.048, 0.078]], 0.012, M.dark, 0.001));
-  g.add(slide, plate([[0.14, 0.078], [0.143, 0.092], [0.149, 0.092], [0.15, 0.078]], 0.005, M.sight, 0.0005));
-  g.userData = { slide, throw: 0.022, muzzle: new THREE.Vector3(0, 0.05, 0.21), port: new THREE.Vector3(-0.022, 0.06, 0.04) }; return g; }
-
-function revolver(M) { const g = new THREE.Group(), slide = new THREE.Group();
-  g.add(plate([[-0.03, 0.03], [-0.044, 0.004], [-0.062, -0.064], [-0.052, -0.078], [-0.018, -0.076], [-0.006, -0.03], [0.004, 0.012], [0.006, 0.03]], 0.029, M.wood, 0.004)); // wooden grip
-  g.add(plate([[-0.036, 0.022], [-0.04, 0.056], [-0.026, 0.069], [0.062, 0.069], [0.062, 0.018], [0.0, 0.014]], 0.017, M.steel, 0.0025)); // frame
-  g.add(tube(0.0082, 0.115, M.steel, 0.056, 0.118), tube(0.0046, 0.116, M.dark, 0.056, 0.1185), plate([[0.062, 0.062], [0.062, 0.071], [0.168, 0.071], [0.174, 0.062]], 0.008, M.steel, 0.0012), plate([[0.062, 0.034], [0.062, 0.047], [0.156, 0.047], [0.15, 0.036]], 0.0095, M.steel, 0.0014), plate([[0.152, 0.07], [0.158, 0.081], [0.166, 0.081], [0.166, 0.07]], 0.0035, M.sight, 0.0005));
-  const drum = new THREE.Group(); drum.position.set(0, 0.043, 0.027); drum.add(tube(0.0205, 0.046, M.steel, 0, 0)); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, f = tube(0.0052, 0.034, M.dark, 0.0205 * Math.sin(a), 0.008); f.position.x = 0.0205 * Math.cos(a); drum.add(f); } g.add(drum);
-  slide.add(plate([[-0.043, 0.05], [-0.056, 0.074], [-0.049, 0.079], [-0.036, 0.062]], 0.008, M.steel, 0.001)); g.add(slide, guard(M, 0.0, 0.024, 0.021), plate([[0.012, 0.016], [0.008, -0.008], [0.014, -0.012], [0.02, 0.014]], 0.006, M.steel, 0.0008));
-  g.userData = { slide, drum, throw: 0.004, muzzle: new THREE.Vector3(0, 0.056, 0.18), port: new THREE.Vector3(-0.02, 0.05, 0.02) }; return g; }
-function shotgun(M) { const g = new THREE.Group(), slide = new THREE.Group();
-  g.add(plate([[0.0, 0.03], [-0.03, 0.036], [-0.09, 0.012], [-0.3, -0.03], [-0.31, -0.13], [-0.28, -0.13], [-0.09, -0.05], [-0.05, -0.052], [-0.02, -0.04], [0.02, 0.005]], 0.034, M.wood, 0.006)); g.add(plate([[-0.31, -0.028], [-0.32, -0.132], [-0.308, -0.132], [-0.299, -0.03]], 0.036, M.dark, 0.002)); // stock and its rubber
-  g.add(plate([[-0.02, 0.008], [-0.028, 0.05], [-0.01, 0.066], [0.18, 0.066], [0.18, 0.012], [0.05, 0.002]], 0.036, M.steel, 0.004)); g.add(tube(0.0115, 0.46, M.steel, 0.052, 0.41), tube(0.0088, 0.461, M.dark, 0.052, 0.4105), tube(0.0125, 0.36, M.steel, 0.026, 0.36), tube(0.0138, 0.02, M.steel, 0.026, 0.545)); // barrel over the magazine tube
-  slide.add(plate([[0.3, 0.008], [0.3, 0.043], [0.46, 0.043], [0.46, 0.008]], 0.04, M.wood, 0.008)); for (let i = 0; i < 7; i++) slide.add(plate([[0.316 + i * 0.02, 0.012], [0.316 + i * 0.02, 0.038], [0.322 + i * 0.02, 0.038], [0.322 + i * 0.02, 0.012]], 0.0415, M.dark, 0.0005)); // the pump
-  g.add(slide, guard(M, -0.008, 0.035, 0.024), plate([[0.03, 0.008], [0.027, -0.012], [0.033, -0.015], [0.038, 0.008]], 0.006, M.dark, 0.0008), plate([[0.624, 0.062], [0.626, 0.071], [0.632, 0.071], [0.632, 0.062]], 0.005, M.sight, 0.0005));
-  g.userData = { slide, throw: 0.09, slow: true, muzzle: new THREE.Vector3(0, 0.052, 0.65), port: new THREE.Vector3(-0.024, 0.045, 0.1) }; return g; }
-function rifle(M) { const g = new THREE.Group(), slide = new THREE.Group();
-  g.add(plate([[-0.022, 0.022], [-0.05, -0.066], [-0.014, -0.072], [0.012, 0.022]], 0.026, M.poly, 0.003)); // grip
-  g.add(plate([[-0.06, 0.02], [-0.06, 0.076], [0.17, 0.076], [0.17, 0.03], [0.12, 0.016]], 0.034, M.steel, 0.004)); // receiver
-  g.add(plate([[-0.06, 0.036], [-0.2, 0.03], [-0.22, -0.03], [-0.27, -0.046], [-0.28, 0.066], [-0.2, 0.066], [-0.06, 0.07]], 0.028, M.poly, 0.004)); // stock
-  g.add(plate([[0.07, 0.02], [0.084, -0.06], [0.112, -0.13], [0.158, -0.118], [0.132, -0.05], [0.124, 0.02]], 0.022, M.poly, 0.002)); // curved magazine
-  g.add(plate([[0.17, 0.022], [0.17, 0.076], [0.42, 0.072], [0.42, 0.028]], 0.038, M.poly, 0.007)); for (let i = 0; i < 6; i++) g.add(plate([[0.2 + i * 0.034, 0.042], [0.2 + i * 0.034, 0.058], [0.22 + i * 0.034, 0.058], [0.22 + i * 0.034, 0.042]], 0.0392, M.dark, 0.0006)); // fore-end
-  g.add(plate([[-0.05, 0.076], [-0.05, 0.084], [0.41, 0.084], [0.41, 0.076]], 0.018, M.steel, 0.001), tube(0.0078, 0.18, M.steel, 0.052, 0.5), tube(0.0115, 0.045, M.steel, 0.052, 0.6), tube(0.0055, 0.046, M.dark, 0.052, 0.601)); g.add(plate([[-0.03, 0.084], [-0.03, 0.108], [-0.018, 0.108], [-0.014, 0.084]], 0.016, M.poly, 0.001), plate([[0.38, 0.084], [0.386, 0.11], [0.394, 0.11], [0.4, 0.084]], 0.006, M.poly, 0.0008));
-  slide.add(plate([[0.05, 0.05], [0.05, 0.066], [0.1, 0.066], [0.1, 0.05]], 0.01, M.bright, 0.0006, -0.0145)); g.add(slide, guard(M, 0.0, 0.036, 0.022), plate([[0.026, 0.016], [0.022, -0.006], [0.028, -0.009], [0.034, 0.016]], 0.006, M.dark, 0.0008));
-  g.userData = { slide, throw: 0.028, muzzle: new THREE.Vector3(0, 0.052, 0.63), port: new THREE.Vector3(-0.024, 0.058, 0.075) }; return g; }
-function hunter(M) { const g = new THREE.Group(), slide = new THREE.Group();
-  g.add(plate([[0.02, 0.03], [-0.03, 0.03], [-0.08, 0.004], [-0.13, 0.016], [-0.32, 0.004], [-0.33, -0.104], [-0.3, -0.108], [-0.12, -0.05], [-0.05, -0.054], [-0.02, -0.036], [0.03, -0.004], [0.36, 0.008], [0.4, 0.024], [0.4, 0.036], [0.02, 0.04]], 0.036, M.wood, 0.007)); g.add(plate([[-0.33, 0.004], [-0.342, -0.106], [-0.33, -0.108], [-0.318, 0.002]], 0.037, M.dark, 0.002));
-  g.add(tube(0.0145, 0.2, M.steel, 0.048, 0.08), tube(0.0092, 0.52, M.steel, 0.048, 0.44, 0.0076), tube(0.0045, 0.521, M.dark, 0.048, 0.4405)); // action and barrel
-  slide.add(tube(0.0085, 0.09, M.bright, 0.05, -0.03)); const arm = tube(0.004, 0.045, M.bright, 0.036, -0.052); arm.rotation.set(0, Math.PI / 2, 0.5); arm.position.x = -0.026; const knob = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 14, 10), M.bright); knob.position.set(-0.047, 0.025, -0.052); slide.add(arm, knob);
-  g.add(tube(0.0135, 0.2, M.steel, 0.103, 0.07), tube(0.0205, 0.07, M.steel, 0.103, 0.19, 0.0225), tube(0.018, 0.05, M.steel, 0.103, -0.055), tube(0.0195, 0.002, M.lens, 0.103, 0.2255), tube(0.0155, 0.002, M.lens, 0.103, -0.0805), tube(0.007, 0.02, M.steel, 0.12, 0.07)); for (const z of [0.01, 0.13]) g.add(plate([[z - 0.008, 0.055], [z - 0.008, 0.118], [z + 0.008, 0.118], [z + 0.008, 0.055]], 0.012, M.steel, 0.001)); // the scope
-  g.add(slide, guard(M, -0.004, 0.036, 0.022), plate([[0.032, 0.008], [0.028, -0.01], [0.034, -0.013], [0.04, 0.008]], 0.006, M.dark, 0.0008));
-  g.userData = { slide, throw: 0.075, slow: true, muzzle: new THREE.Vector3(0, 0.048, 0.71), port: new THREE.Vector3(-0.02, 0.055, 0.04) }; return g; }
-
 export function makeGuns({ scene, W, bike, camera, canvas, say, pad }) {
-  const M = materials(), models = [pistol(M), revolver(M), smg(M), shotgun(M), rifle(M), hunter(M)], root = new THREE.Group(); root.name = 'gun'; root.matrixAutoUpdate = false; root.visible = false; models.forEach((m, i) => { m.scale.setScalar(1.12); m.visible = !i; root.add(m); }); scene.add(root);
+  const models = makeGunModels(), root = new THREE.Group(); root.name = 'gun'; root.matrixAutoUpdate = false; root.visible = false; models.forEach((m, i) => { m.scale.setScalar(1.12); m.visible = !i; root.add(m); }); scene.add(root);
   // the flash: a few ragged petals and a hot middle, seen for a frame or two
   const flash = new THREE.Group(); { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.translate(64, 64); for (let i = 0; i < 11; i++) { g.save(); g.rotate(i * 0.571 + hash(i) * 0.4); const l = 24 + hash(i + 4) * 36, gr = g.createLinearGradient(0, 0, l, 0); gr.addColorStop(0, 'rgba(255,226,160,0.9)'); gr.addColorStop(1, 'rgba(255,120,30,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(0, -6); g.quadraticCurveTo(l * 0.5, -5, l, 0); g.quadraticCurveTo(l * 0.5, 5, 0, 6); g.fill(); g.restore(); } const gr = g.createRadialGradient(0, 0, 0, 0, 0, 30); gr.addColorStop(0, 'rgba(255,250,232,1)'); gr.addColorStop(0.4, 'rgba(255,214,130,0.75)'); gr.addColorStop(1, 'rgba(255,140,40,0)'); g.fillStyle = gr; g.fillRect(-64, -64, 128, 128);
     const m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); m.color.setRGB(3.2, 2.7, 2.1); const face = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), m); flash.add(face); for (const r of [0, Math.PI / 2]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.2), m); q.rotation.set(0, -Math.PI / 2, 0); q.position.z = 0.13; const h = new THREE.Group(); h.rotation.z = r; h.add(q); flash.add(h); } flash.visible = false; flash.traverse((o) => { o.renderOrder = 4; }); root.add(flash); }
