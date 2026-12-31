@@ -178,6 +178,8 @@ export class Bike {
     // S brakes while rolling forward; held at a standstill it walks the cycle backward (or puts the car in reverse)
     if (this.v > 0) { if (this.brakeK > 0) this.v -= (R.brake + (R.brake2 || 0) * this.v * this.v) * this.brakeK * clamp(0.4 + this.v / 3, 0.4, 1) /* eased off for the last metre, so that it does not stop with a snatch */ * dt; if (this.v < 0) this.v = 0; this.revHold = this.v > 0.05 ? 0 : (brk ? (this.revHold || 0) + dt : 0); }
     if (this.v <= 0) { if (brk && !thr) { this.revHold = (this.revHold || 0) + dt; if (this.revHold > 0.4) this.v = Math.max(-R.rev, this.v - R.revAcc * dt); } else { this.revHold = 0; this.v = Math.min(0, this.v + (thr ? 7 : 2.2) * dt); } }
+    // a slope pulls on it: a climb costs speed and a ramp down gives it, by g times the sine of the slope. Standing still, the brakes hold it.
+    if (R.wb && Math.abs(this.v) > 0.4 && !this.sink) this.v -= 9.81 * Math.sin(clamp(this.slope || 0, -0.3, 0.3)) * dt;
     this.reversing = this.v < -0.02;
     // the bars or the steering wheel start to turn gently, are quickest half way and settle gently, and come back a little faster
     { const q = this.st; if (q[0] !== this.steer) { q[0] = this.steer; q[1] = 0; } this.steer = clamp(settle(q, st, (st && Math.sign(st) !== -Math.sign(this.steer) ? R.steerIn : R.steerOut) * 4, dt), -1, 1); if (!st && Math.abs(this.steer) < 1e-4 && Math.abs(q[1]) < 1e-3) this.steer = q[1] = 0; q[0] = this.steer; }
@@ -186,13 +188,16 @@ export class Bike {
     // Two wheels lean first: steering asks for a lean, the machine rolls over to it in about half a second, and the lean is what bends its path,
     // so it leans into a turn before it turns and stands up again as it straightens. At walking pace the bars steer it directly.
     const av = Math.abs(this.v); let om, latA = 0;
+    // The tyres have one amount of grip to share. What braking or hard drive is using is not there for turning, so a vehicle braked into
+    // a bend runs wide until the brake is eased, and one leaned over cannot brake its hardest and hold its line.
+    const al = this.along || 0, used = clamp(Math.abs(al) / (al < 0 ? (R.brake || 8) + (R.brake2 || 0) * av * av : (R.acc || 4) * 1.15), 0, 1), fc = Math.sqrt(1 - 0.5 * used * used);
     if (R.wb && !R.leanMax) {
-      const grip = Math.min(R.alatMax, R.alat + R.aero * av * av), dmax = Math.min(R.lock, Math.atan((R.wb * grip) / Math.max(av * av, 0.01))); this.delta = this.steer * dmax; om = (this.v / R.wb) * Math.tan(this.delta); om = this.om = damp(this.om, om, R.yawW || 13, dt); /* its weight has to be swung round first */ latA = om * this.v; this.slip = damp(this.slip || 0, this.v > 0 ? clamp(latA * 0.0055 * (1 + this.brakeK * 0.8), -0.1, 0.1) : 0, 4.5, dt); /* the tyres give a little: the nose points into the bend and the tail runs wide */
+      const grip = Math.min(R.alatMax, R.alat + R.aero * av * av) * fc, dmax = Math.min(R.lock, Math.atan((R.wb * grip) / Math.max(av * av, 0.01))); this.delta = this.steer * dmax; om = (this.v / R.wb) * Math.tan(this.delta); om = this.om = damp(this.om, om, R.yawW || 13, dt); /* its weight has to be swung round first */ latA = om * this.v; this.slip = damp(this.slip || 0, this.v > 0 ? clamp(latA * 0.0055 * (1 + this.brakeK * 0.8), -0.1, 0.1) : 0, 4.5, dt); /* the tyres give a little: the nose points into the bend and the tail runs wide */
       const k = R.rollW * R.rollW; this.leanV += ((R.roll * latA * 0.1 - this.lean) * k - this.leanV * 2 * 0.45 * R.rollW) * dt; this.lean += this.leanV * dt;
     } else {
       // two wheels answer the bars at once (as tightly as the steering allows at low speed, as the tyres allow at speed) and lean over by what
       // that turn needs, quickly and without swinging past it, so the machine never keeps turning after the bars are let go
-      om = this.steer * Math.min(av / R.rmin, R.alat / Math.max(av, 0.5)) * (this.v < 0 ? -1 : 1) + this.steer * R.spot * (this.touching > 0 ? 2.2 : 1) * Math.max(0, 1 - av / 1.5) * (this.v < -0.05 ? -1 : 1); om = this.om = damp(this.om, om, R.yawW || 16, dt); latA = om * this.v;
+      om = this.steer * Math.min(av / R.rmin, (R.alat * fc) / Math.max(av, 0.5)) * (this.v < 0 ? -1 : 1) + this.steer * R.spot * (this.touching > 0 ? 2.2 : 1) * Math.max(0, 1 - av / 1.5) * (this.v < -0.05 ? -1 : 1); om = this.om = damp(this.om, om, R.yawW || 16, dt); latA = om * this.v;
       const dn = this.down, cmd = dn && !dn.up ? dn.lean : -clamp(Math.atan((om * av) / 9.81), -R.leanMax, R.leanMax) + (R.kind || dn ? 0 : (this.stand || 0) * 0.13) /* stopped, the cycle rests over on the rider's left foot */, lw = dn ? (dn.up ? 4.5 : 10) : R.leanW, k = lw * lw; this.leanV += ((cmd - this.lean) * k - this.leanV * 2 * R.leanZ * lw) * dt; this.lean += this.leanV * dt; if (dn) om = 0; { const lim = R.leanMax + 0.02; if (Math.abs(this.lean) > lim) { this.lean = Math.sign(this.lean) * lim; if (this.leanV * this.lean > 0) this.leanV *= -0.2; /* its lowest parts would touch the road beyond this */ } }
       this.delta = clamp(Math.atan2(R.wb * om * (this.v < 0 ? -1 : 1), Math.max(av, 1.2)) + this.steer * 0.3 * Math.max(0, 1 - av / 1.2), -R.barMax, R.barMax);
     }
