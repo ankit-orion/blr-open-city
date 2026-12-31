@@ -69,7 +69,7 @@ export async function extend(ctx) {
   bike.say = (t) => say2(t);
   const guns = makeGuns({ scene, W, bike, camera, canvas, say: (t, old) => say2(t, old) }); W.guns = guns; window.__ride.guns = guns;
   if (TOUCH) makeTouchPad({ bike, guns });
-  { const vb = document.getElementById('viewBtn'); if (vb) { const lab = () => { vb.textContent = bike.view === 'tpp' ? 'View: behind' : bike.ride && bike.ride.foot ? 'View: eyes' : bike.ride && bike.ride.car ? 'View: driver' : 'View: rider'; }; bike.viewLabel = lab; lab(); bike.onView = lab; vb.addEventListener('click', () => { if (bike.enabled) bike.toggleView(); vb.blur(); }); } }
+  { const vb = document.getElementById('viewBtn'); if (vb) { const lab = () => { vb.textContent = bike.ride && bike.ride.foot ? (bike.view === 'tpp' ? 'TPP' : 'FPP') : bike.view === 'tpp' ? 'View: behind' : bike.ride && bike.ride.car ? 'View: driver' : 'View: rider'; }; bike.viewLabel = lab; lab(); bike.onView = lab; vb.addEventListener('click', () => { if (bike.enabled) bike.toggleView(); vb.blur(); }); } }
   { let best = null; for (const r of roads.list) if (r.name === 'Church Street') for (let i = 0; i < r.p.length; i += 2) if (!best || r.p[i] > best.x) best = { x: r.p[i], z: r.p[i + 1], r, i: i / 2 };
     if (!best) { const r = roads.list.find((q) => q.name === 'Mahatma Gandhi Road') || roads.list.find((q) => q.k <= 3 && q.len > 40) || roads.list[0]; best = { x: r.p[0], z: r.p[1], r, i: 0 }; }
     const r = best.r, n = r.p.length / 2, j = best.i === 0 ? 1 : best.i - 1; const dx = r.p[j * 2] - best.x, dz = r.p[j * 2 + 1] - best.z, l = Math.hypot(dx, dz) || 1; bike.place(best.x + (dx / l) * 14, best.z + (dz / l) * 14, Math.atan2(dx, -dz)); }
