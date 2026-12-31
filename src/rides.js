@@ -75,7 +75,7 @@ street('mpv', 'People carrier', { ...saloon, mass: 1550, gears: [9, 16, 25, 34, 
 street('police', 'Police jeep', { ...saloon, mass: 1750, gears: [11, 20, 30, 41, 55], shift: 0.18, acc: 7, power: 112, drag2: 0.00042, brake: 10.5, alat: 12.5, alatMax: 12.5, roll: 0.06, pose: 'drive_suv', top: 'up to 195 km/h' });
 street('razor', 'Street wedge', { ...RIDES.wedge, id: 'razor', kind: 'razor', name: 'Street wedge', by: 'by street wedge', top: 'up to 325 km/h', color: 0x174a58 });
 street('track', 'Circuit car', { ...RIDES.wedge, id: 'track', kind: 'track', name: 'Circuit car', by: 'by circuit car', top: 'up to 310 km/h', color: 0x2a2c30, mass: 1380, gears: [17, 27, 38, 50, 64, 86], acc: 12, alat: 25, alatMax: 40 });
-street('hyper', 'Hypercar', { ...RIDES.wedge, id: 'hyper', kind: 'hyper', name: 'Hypercar', by: 'by hypercar', top: 'up to 350 km/h', color: 0xa8120f, mass: 1300, gears: [18, 29, 41, 54, 69, 97], acc: 12.5, power: 400 });
+street('hyper', 'Hypercar', { ...RIDES.wedge, id: 'hyper', kind: 'hyper', name: 'Hypercar', by: 'by hypercar', top: 'up to 350 km/h', color: 0x8c100e, mass: 1300, gears: [18, 29, 41, 54, 69, 97], acc: 12.5, power: 400 });
 street('muscle', 'Muscle coupe', { ...RIDES.gt, id: 'muscle', kind: 'muscle', name: 'Muscle coupe', by: 'by muscle coupe', top: 'up to 280 km/h', color: 0x5a5d62, mass: 1720, gears: [16, 26, 36, 47, 60, 78], acc: 10.5, power: 330 });
 for (const [id, top] of [['hatch', 155], ['sedan', 175], ['suv', 160], ['motorbike', 115], ['scooter', 90]]) RIDES[id].top = 'up to ' + top + ' km/h';
 // what 2 and 3 go through when pressed again

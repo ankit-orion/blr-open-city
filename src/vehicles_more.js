@@ -870,7 +870,7 @@ export function moreVehicles(K) {
       if (n === 'lip') return M.satin;
       const door = !lo && D.doors.some((d) => u > d && u < d + 0.007);
       if (u > intake[0] && u < intake[1] && ['s1', 'a2', 's2', ...(lo ? [] : ['a1', 'a3'])].includes(n)) return M.mesh;
-      if (['s0', 'a1', 's1', 'a2'].includes(n)) return door ? T.gap : n === 's0' || (u > (lo ? 1.34 : WAIST[n]) && u < 3.25) ? BK : PAINT; // the dark waist, its front edge leaning back
+      if (['s0', 'a1', 's1', 'a2'].includes(n)) return door ? T.gap : n === 's0' ? BK : PAINT; // a dark sill under clean painted sides (a stepped dark waist read as blocks)
       if (GR.includes(n)) { if (u > 1.25 && u < 2.56) { const edge = !lo && (u < 1.29 || u > 2.54 || n === 'u1' || n === 'gT'); return edge ? T.gloss : GLASS; } return door ? T.gap : PAINT; }
       if (RF.includes(n) || n === 'u4') {
         if (u < 1.21) return u > 0.12 ? BK : PAINT; // the bonnet's dark middle

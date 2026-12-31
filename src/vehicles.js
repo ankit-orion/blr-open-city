@@ -2778,7 +2778,7 @@ const shiny = []; let envTex = null;
 export const reflects = (...ms) => { for (const m of ms) { shiny.push(m); if (envTex) m.envMap = envTex; } }; // materials made elsewhere that mirror the sky at their own strength
 export function setVehicleEnvironment(tex) { envTex = tex; for (const m of shiny) { m.envMap = tex; m.needsUpdate = true; } }
 export function createVehicleMaterials({ glow = 0.25, plateTexture = null } = {}) {
-  const paint = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.34, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 0.95 }); // metallic paint under a hard clear coat: the sky and the street show in it
+  const paint = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.5, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.35 }); // metallic paint under a hard clear coat: the sky and the street show in it
   const trim = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.56, metalness: 0.15 });
   // Tinted glass you can see through. The reflection is added on top at full strength
   // (the premultiply step is removed), the cabin behind is dimmed by `opacity`.
