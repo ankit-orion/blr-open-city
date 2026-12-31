@@ -284,15 +284,15 @@ body:not(.onfoot) #gunBtn{display:none}
 #stars svg{width:24px;height:24px}
 #speed{font-weight:700;letter-spacing:0}#speed small{letter-spacing:.14em;text-transform:uppercase;font-size:13px}
 #ammo{border-radius:0;border:0;border-left:2px solid var(--ac);background:#0a0c0fb8;letter-spacing:.04em}
-body:not(.touch) #map{right:24px;top:auto;bottom:24px;width:210px;height:210px}
-body:not(.touch) #menuBtn{right:24px;top:22px;bottom:auto}
-body:not(.touch) #rideBtn{right:24px;top:58px;bottom:auto}
-body:not(.touch) #mapBtn{right:24px;top:94px;bottom:auto}
-body:not(.touch) #viewBtn{right:24px;top:130px;bottom:auto}
-body:not(.touch) #speed{right:258px;bottom:16px;font-size:46px}
-body:not(.touch) #life{left:50%;right:auto;top:auto;bottom:28px;transform:translateX(-50%);width:330px;height:12px}
-body:not(.touch) #ammo{left:50%;right:auto;bottom:52px;transform:translateX(-50%);font-size:22px;padding:5px 14px;white-space:nowrap}
-body:not(.touch) #stars{left:50%;right:auto;top:58px;transform:translateX(-50%)}
+html:not(.touch) #map{right:24px;top:auto;bottom:24px;width:210px;height:210px}
+html:not(.touch) #menuBtn{right:24px;top:22px;bottom:auto}
+html:not(.touch) #rideBtn{right:24px;top:58px;bottom:auto}
+html:not(.touch) #mapBtn{right:24px;top:94px;bottom:auto}
+html:not(.touch) #viewBtn{right:24px;top:130px;bottom:auto}
+html:not(.touch) #speed{right:258px;bottom:16px;font-size:46px}
+html:not(.touch) #life{left:50%;right:auto;top:auto;bottom:28px;transform:translateX(-50%);width:330px;height:12px}
+html:not(.touch) #ammo{left:50%;right:auto;bottom:52px;transform:translateX(-50%);font-size:22px;padding:5px 14px;white-space:nowrap}
+html:not(.touch) #stars{left:50%;right:auto;top:58px;transform:translateX(-50%)}
 .touch #compass{top:calc(8px + env(safe-area-inset-top));width:min(300px,30vw)}
 @media (max-width:700px){#compass{display:none}}
 /* the garage */
@@ -317,3 +317,5 @@ body:not(.touch) #stars{left:50%;right:auto;top:58px;transform:translateX(-50%)}
 .touch #rides{bottom:0;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
 @media (max-width:700px){#rides .row button{flex-basis:138px}#rides img{height:72px}#rides .hd em{display:none}#rides .tabs button{padding:8px 10px 9px;font-size:13px}}
 @media (max-height:520px){#rides .hd{display:none}#rides img{height:60px}#rides .tabs{margin:2px 0 8px}}
+@media (max-height:600px){html:not(.touch) #map{width:150px;height:150px}html:not(.touch) #speed{right:192px;font-size:38px}}
+.touch :is(#viewBtn,#mapBtn,#rideBtn,#menuBtn){min-width:0;padding:10px 12px;font-size:12.5px;letter-spacing:.08em}
