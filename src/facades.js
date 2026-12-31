@@ -195,6 +195,24 @@ export function makeFacadeMaterial(tex) {
           float blot = (n1.r - 0.45) * 0.3 + (n2.b - 0.45) * 0.10;
           base *= mix(1.0, 1.0 - blot, gPlaster);
           base = mix(base, base * vec3(0.56, 0.54, 0.49), gPlaster * clamp(runs * 0.5 + damp * 0.8, 0.0, 0.7));
+          // Close to, a wall is never one even colour: mottled plaster, narrow runs from the top, patches where the paint has come away, squares of newer paint,
+          // and on a bare side wall the courses of its blocks between the columns and beams. Each fades out before it is finer than a pixel.
+          { float px = max(fwidth(wm.x), fwidth(wm.y)), f1 = clamp(1.0 - px * 2.2, 0.0, 1.0), f2 = clamp(1.0 - px * 13.0, 0.0, 1.0);
+            vec4 n3 = texture(uNoise, wm * 0.17 + seed * 3.1), n4 = texture(uNoise, wm * 1.3 + seed * 7.7);
+            base *= mix(1.0, 0.9 + 0.36 * n3.r, gPlaster * f1) * mix(1.0, 0.93 + 0.24 * n4.r, gPlaster * f2);
+            float thin = smoothstep(0.22, 0.6, texture(uNoise, vec2(wm.x * 0.55, wm.y * 0.05) + seed * 2.3).g) * exp(-dTop * 0.2) * f1;
+            base = mix(base, base * vec3(0.5, 0.48, 0.44), gPlaster * thin * 0.42);
+            float peel = smoothstep(0.66, 0.68 + px * 0.5, n3.b + n4.r * 0.22) * step(0.7, fract(seed * 41.0)) * clamp(smoothstep(2.6, 0.4, vWPos.y) + exp(-dTop * 0.45), 0.0, 1.0) * f1; // on some old walls the paint has come away in patches near the ground and under the roof, the cement under it showing
+            base = mix(base, mix(base, vec3(0.5, 0.49, 0.46), 0.7) * (0.8 + 0.4 * n4.r), gPlaster * peel * 0.75);
+            vec2 pq = wm / vec2(2.3, 1.4) + seed * 9.0, pl = fract(pq); float ph = fhash(floor(pq) + 0.7);
+            float pin = step(0.88, ph) * smoothstep(0.12, 0.15, pl.x) * smoothstep(0.82, 0.79, pl.x) * smoothstep(0.2, 0.24, pl.y) * smoothstep(0.78, 0.74, pl.y) * f1;
+            base = mix(base, mix(base, vec3(dot(base, vec3(0.3, 0.6, 0.1))), 0.4) * (0.9 + 0.3 * fract(ph * 31.0)), gPlaster * pin * 0.7);
+            if (L == ${STYLE.BLANK}.0 && fract(seed * 23.0) > 0.62) { vec2 bq = vec2(wm.x / 0.4, wm.y / 0.2); bq.x += 0.5 * mod(floor(bq.y), 2.0); vec2 bf = fract(bq);
+              float md = min(min(bf.x, 1.0 - bf.x) * 0.4, min(bf.y, 1.0 - bf.y) * 0.2), mortar = 1.0 - smoothstep(0.003 + px * 0.5, 0.011 + px, md);
+              float fr = max(1.0 - smoothstep(0.13, 0.16, abs(fract(uv.y + 0.5) - 0.5) * 3.25), 1.0 - smoothstep(0.12, 0.15, abs(fract(uv.x + 0.5) - 0.5) * 3.2)), bw = gPlaster * (1.0 - fr) * clamp(1.0 - px * 9.0, 0.0, 1.0);
+              base = mix(base, base * (0.84 + 0.3 * fhash(floor(bq))), bw); base = mix(base, base * 0.62 + 0.03, bw * mortar); base = mix(base, base * 1.13, fr * gPlaster * 0.6); }
+            // the foot of a wall is dirtier and in less light than the rest of it
+            base *= 0.74 + 0.26 * smoothstep(0.0, 0.8, vWPos.y); base = mix(base, base * vec3(0.66, 0.58, 0.47), gPlaster * (1.0 - smoothstep(0.03, 0.5, vWPos.y)) * (0.25 + 0.5 * n4.g)); }
           // glass: look into a room behind it
           gGlass = smoothstep(0.86, 0.97, gFD.g); gSpec = 0.0; gRoom = vec3(0.0);
           if (gGlass > 0.003) {
@@ -252,6 +270,6 @@ export function makeFacadeMaterial(tex) {
         material.specularColor = mix(material.specularColor, vec3(gSpec), gGlass); material.specularColorBlended = mix(material.specularColorBlended, vec3(gSpec), gGlass);`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gRoom * gGlass + diffuseColor.rgb * (1.0 - metalnessFactor) * (1.0 - gGlass) * vec3(0.190, 0.170, 0.135) * (0.5 + 0.5 * exp(-max(vWPos.y, 0.0) * 0.07)); // the second term stands in for light bounced off the street');
   };
-  m.customProgramCacheKey = () => 'facade4';
+  m.customProgramCacheKey = () => 'facade5';
   return m;
 }
