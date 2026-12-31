@@ -23,7 +23,7 @@ import { handTurn, elbow, reachOut, gunAt, turnTo, about, fingerJoints, FINGERS,
 
 const DIR = '/people/';
 const LOD_NEAR = 8, LOD_MID = 34, SHADOW_R = 75;   // metres from the rider
-const NORMAL = 1.25;       // strength of the cloth and skin relief; 1 is as Rocketbox made it (green up, as three.js expects)
+const NORMAL = 1.5;        // strength of the cloth and skin relief; 1 is as Rocketbox made it (green up, as three.js expects)
 const CAPS = [28, 56, 72], SHADOW_CAP = 110;
 // What a person's clothes are multiplied by (skin, hair and faces are left alone). Mostly none; light clothes show it, dark ones barely.
 const KHAKI = [0.8, 0.68, 0.44]; // tint -1: the uniform shirt of an auto driver, over a light shirt
@@ -131,12 +131,21 @@ if ( vSuit > 0.5 ) roughnessFactor = pSuitR;
 `;
 // normal: x and y from the atlas, z rebuilt
 const FRAG_NORMAL = `
+float pCav = 1.0; // how far the relief leans here: folds and the hollows of a face take less of the sky
 #ifdef USE_NORMALMAP_TANGENTSPACE
   vec3 mapN = vec3( pNR.xy * 2.0 - 1.0, 0.0 );
   mapN.xy *= normalScale * uPeopleFx.x * ( vSuit > 0.5 ? 0.75 : 1.0 );
   mapN.z = sqrt( saturate( 1.0 - dot( mapN.xy, mapN.xy ) ) );
+  pCav = mix( 0.66, 1.0, smoothstep( 0.62, 0.985, mapN.z ) );
   normal = normalize( tbn * mapN );
 #endif
+if ( vSuit < 0.5 ) { // close to, cloth shows its weave and skin its pores; a little further off cloth is still not perfectly even. Each fades out before it is finer than a pixel
+  vec3 pB = vBind; float pPx = max( fwidth( pB.x ), max( fwidth( pB.y ), fwidth( pB.z ) ) ), pCloth = step( 0.3, vOp ) * step( vOp, 0.45 );
+  float pH = pCloth * 0.0008 * ( pNoise( pB * 55.0 ) - 0.5 ) * saturate( 1.0 - pPx * 70.0 )
+    + pCloth * 0.00005 * saturate( 1.0 - pPx * 1500.0 ) * sin( pB.x * 7000.0 + pB.z * 3100.0 ) * sin( pB.y * 7000.0 )
+    + vSkin * 0.00007 * ( pNoise( pB * 1100.0 ) - 0.5 ) * saturate( 1.0 - pPx * 950.0 );
+  vec3 pSp = - vViewPosition, pSx = dFdx( pSp ), pSy = dFdy( pSp ), pR1 = cross( pSy, normal ), pR2 = cross( normal, pSx ); float pDet = dot( pSx, pR1 );
+  normal = normalize( abs( pDet ) * normal - sign( pDet ) * ( dFdx( pH ) * pR1 + dFdy( pH ) * pR2 ) ); }
 if ( vSuit > 0.5 ) { // the suit's raised and sunk details: the normal leans down the slope of pSuitH
   vec3 pSp = - vViewPosition, pSx = dFdx( pSp ), pSy = dFdy( pSp ), pR1 = cross( pSy, normal ), pR2 = cross( normal, pSx ); float pDet = dot( pSx, pR1 );
   normal = normalize( abs( pDet ) * normal - sign( pDet ) * ( dFdx( pSuitH ) * pR1 + dFdy( pSuitH ) * pR2 ) ); }
@@ -147,7 +156,14 @@ const FRAG_WRAP = `
 		  reflectedLight.directDiffuse += ( vSkin * uPeopleFx.z * 0.8 ) * directLight.color * max( saturate( ( pN + 0.4 ) / 1.4 ) / 1.4 - saturate( pN ), 0.0 ) * vec3( 1.0, 0.42, 0.3 ) * diffuseColor.rgb * RECIPROCAL_PI; }
 `;
 // skin only: a little more of the light from the sky and the street, slightly warm, so a face in shade does not go grey
-const FRAG_FILL = '\n  reflectedLight.indirectDiffuse *= 1.0 + ( vSkin * uPeopleFx.z ) * vec3( 0.2, 0.11, 0.05 );\n';
+const FRAG_FILL = `
+  reflectedLight.indirectDiffuse *= ( 1.0 + ( vSkin * uPeopleFx.z ) * vec3( 0.2, 0.11, 0.05 ) ) * pCav; reflectedLight.directDiffuse *= mix( 1.0, pCav, 0.45 );
+#if defined( RE_IndirectDiffuse )
+  { // the edge turned away from the eye catches the sky: it is what lifts a figure off the street behind it
+    float pRim = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 3.0 ) * ( 1.0 - vSuit );
+    reflectedLight.indirectDiffuse += irradiance * ( diffuseColor.rgb * ( pRim * 1.1 ) + vec3( pRim * pRim * 0.035 ) ) * RECIPROCAL_PI; }
+#endif
+`;
 // the riding suit: black leather under a deep blue sky reads as navy, so the sky it takes in and mirrors is made grey (the motorbike does the same, see knuckle.js)
 const FRAG_BLACK = `#include <lights_fragment_maps>
   if ( vSuit > 0.5 ) { const vec3 pLW = vec3( 0.2126, 0.7152, 0.0722 ); radiance = mix( vec3( dot( radiance, pLW ) ), radiance, 0.08 ); irradiance = mix( vec3( dot( irradiance, pLW ) ), irradiance, 0.08 ); }
@@ -168,11 +184,11 @@ function patch(mat, uniforms, animTex, opacity, propRow, helmet, suit) {
     const lit = sh.fragmentShader.includes('#include <lights_fragment_begin>');
     // hair cards and lashes: their cut-out is stored a quarter of the atlas to the right of their colour
     if (sh.fragmentShader.includes('#include <map_fragment>')) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_HEAD + (lit ? FRAG_SUIT : ''))
-      .replace('#include <map_fragment>', '#include <map_fragment>\n  ' + (lit ? 'if (vSuit > 0.5) pSuit(diffuseColor.rgb, vMapUv); else ' : '') + 'diffuseColor.rgb *= vTint;' + (opacity ? '\n  if (vOp > 0.5) diffuseColor.a = pow(texture2D(map, vMapUv + vec2(0.25, 0.0)).g, 0.4545);' : ''));
+      .replace('#include <map_fragment>', '#include <map_fragment>\n  ' + (lit ? 'if (vSuit > 0.5) pSuit(diffuseColor.rgb, vMapUv); else ' : '') + 'diffuseColor.rgb *= vTint; if ( vSkin > 0.5 ) { float pL = dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ); diffuseColor.rgb = mix( vec3( pL ), diffuseColor.rgb, 0.84 ) * 0.95; }' + (opacity ? '\n  if (vOp > 0.5) diffuseColor.a = pow(texture2D(map, vMapUv + vec2(0.25, 0.0)).g, 0.4545);' : ''));
     if (lit) sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', FRAG_ROUGH).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  if ( vSuit > 0.5 ) metalnessFactor = pSuitM;').replace('#include <normal_fragment_maps>', FRAG_NORMAL)
       .replace('#include <lights_fragment_begin>', lightsChunk()).replace('#include <lights_fragment_maps>', FRAG_BLACK).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + FRAG_FILL);
   };
-  mat.customProgramCacheKey = () => 'people5' + (opacity ? 1 : 0) + (mat.normalMap ? 'n' : '');
+  mat.customProgramCacheKey = () => 'people6' + (opacity ? 1 : 0) + (mat.normalMap ? 'n' : '');
   return mat;
 }
 
