@@ -319,7 +319,7 @@ html:not(.touch) #stars{left:50%;right:auto;top:58px;transform:translateX(-50%)}
 @media (max-height:520px){#rides .hd{display:none}#rides img{height:60px}#rides .tabs{margin:2px 0 8px}}
 @media (max-height:600px){html:not(.touch) #map{width:150px;height:150px}html:not(.touch) #speed{right:192px;font-size:38px}}
 .touch :is(#viewBtn,#mapBtn,#rideBtn,#menuBtn){min-width:0;padding:10px 12px;font-size:12.5px;letter-spacing:.08em}
-#pad #crouchBtn{display:none;right:calc(108px + env(safe-area-inset-right));bottom:calc(196px + env(safe-area-inset-bottom));width:86px;height:50px;border-radius:12px;font-size:16px}.onfoot #pad #crouchBtn{display:block}
+#pad #crouchBtn{display:none;left:calc(92px + env(safe-area-inset-left));right:auto;bottom:calc(146px + env(safe-area-inset-bottom));width:82px;height:44px;border-radius:12px;font-size:15px}.onfoot #pad #crouchBtn{display:block}
 /* the gun in hand: rounds left, large, over its name and a mark for each gun carried */
 #ammo{display:grid;grid-template-columns:auto auto;column-gap:7px;align-items:baseline;justify-content:center;text-align:center;background:none;border:0;padding:0;text-shadow:0 1px 3px #000c,0 0 12px #0008}
 #ammo .n{justify-self:end;font-size:36px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
@@ -329,3 +329,5 @@ html:not(.touch) #stars{left:50%;right:auto;top:58px;transform:translateX(-50%)}
 #ammo .sl i{width:22px;height:3px;background:#ffffff59}#ammo .sl i.on{background:var(--ac)}
 html:not(.touch) #ammo{padding:0;bottom:50px}
 .touch #ammo .n{font-size:24px}.touch #ammo .sl{display:none}
+@media (max-height:520px){html:not(.touch) #keys{display:none}}
+@media (max-height:400px){.touch #viewBtn{top:calc(49px + env(safe-area-inset-top))}.touch #rideBtn{top:calc(88px + env(safe-area-inset-top))}.touch #menuBtn{top:calc(127px + env(safe-area-inset-top))}}
