@@ -126,9 +126,9 @@ export function makeGroundMaterials() {
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso; return t;
   })();
   return {
-    road: surface('asphalt023s', { size: 3, color: 0xd4d3d0, normal: 1.5, macroAmt: 0.4, wear: 1 }),
+    road: surface('asphalt023s', { size: 3, color: 0xa9a8a6, normal: 1.5, macroAmt: 0.4, wear: 1 }),
     // the pedestrian-priority streets are surfaced like every other road: grey asphalt with patches
-    sett: surface('asphalt023s', { size: 3, color: 0xdad9d5, normal: 1.5, macroAmt: 0.4, wear: 1 }),
+    sett: surface('asphalt023s', { size: 3, color: 0xb0afac, normal: 1.5, macroAmt: 0.4, wear: 1 }),
     walk: surface('pavingstones129', { size: 2.4, color: 0xcfc6ba, macroAmt: 0.3 }),
     apron: surface('concrete034', { size: 5, color: 0xa39f97, normal: 0.7, macroAmt: 0.3, macroScale: 0.11, yard: 1 }),
     grass: Object.assign(surface('grass004', { size: 3.2, color: 0xa9b885, macroAmt: 0.5, macroScale: 0.05 }), { envMapIntensity: 0.12, roughnessMap: null, roughness: 1 }),
