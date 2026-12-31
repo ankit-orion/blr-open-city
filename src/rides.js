@@ -49,7 +49,7 @@ RIDES.gunship = { ...RIDES.heli, id: 'gunship', kind: 'gunship', mass: 6800, nam
 export const RIDE_IDS = ['cycle', 'moto', 'car', 'gunship']; // built at the start; the rest when first asked for
 // ---------- on foot, and the vehicles of the street ----------
 RIDES.foot = { id: 'foot', foot: true, mass: 75, name: 'On foot', by: 'on foot', probes: [[0, 0.28]], halfL: 0.3, halfW: 0.3, front: 0.1, eye: [0, 1.6, 0], pitch: 0, fov: 72, gunCam: [3.1, 0.55, 1.68], cam: { d: 3.4, dv: 0.05, h: 1.4, look: 2, min: 0.7, fov: 64 },
-  walk: 3.9, run: 6.2, keys: '<b>W</b><b>A</b><b>S</b><b>D</b> move <b>Shift</b> sprint <b>Space</b> jump <b>Enter</b> get in <b>Q</b> next gun <b>click</b> fire <b>V</b> view <b>drag</b> look <b>M</b> sound' };
+  walk: 3.9, run: 6.2, keys: '<b>W</b><b>A</b><b>S</b><b>D</b> move <b>Shift</b> sprint <b>Space</b> jump <b>C</b> crouch <b>Enter</b> get in <b>Q</b> next gun <b>click</b> fire <b>V</b> view <b>drag</b> look <b>M</b> sound' };
 const CARKEYS = '<b>W</b> throttle <b>S</b> brake, hold to reverse <b>A</b><b>D</b> steer <b>Space</b> horn <b>V</b> view <b>drag</b> look <b>M</b> sound';
 // their sizes, wheelbase, seat and eye come from the model when it is first taken (fit() below)
 const street = (id, name, o) => { RIDES[id] = { id, kind: id, street: true, name, by: 'by ' + name.toLowerCase(), color: 0xffffff, shift: 0.26, brake2: 0, pitchW: 8, keys: CARKEYS, probes: [[0, 1]], halfL: 2, halfW: 0.9, front: 1.2, eye: [0.36, 1.2, 0], pitch: -0.06, fov: 68, gunCam: [4, 1.1, 1.8], cam: { d: 5.6, dv: 0.03, h: 1.2, look: 3, min: 2.6, fov: 56 }, ...o }; };

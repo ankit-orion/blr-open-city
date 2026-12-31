@@ -16,6 +16,7 @@ export function makeTouchPad({ bike, guns }) {
   hold($('hornBtn'), () => { if (bike.enabled) bike.events.push('bell'); }, () => {});
   if (guns && $('gunBtn')) { hold($('gunBtn'), () => { guns.draw(!guns.out); $('gunBtn').textContent = guns.out ? 'Put away' : 'Gun'; }, () => {}); hold($('fireBtn'), () => guns.trigger(true), () => guns.trigger(false)); hold($('swapBtn'), () => guns.swap(), () => {}); }
   if ($('jumpBtn')) hold($('jumpBtn'), () => { bike.jumpAsk = true; }, () => {});
+  if ($('crouchBtn')) hold($('crouchBtn'), () => { bike.crouch = !bike.crouch; }, () => {});
   // the helicopter: Shift takes it down on a keyboard, so sprinting is kept off that key above
   if ($('upBtn')) { hold($('upBtn'), () => { bike.keys.Space = true; }, () => { bike.keys.Space = false; }); hold($('downBtn'), () => { bike.keys.ShiftLeft = true; }, () => { bike.keys.ShiftLeft = false; }); }
   if ($('offBtn')) hold($('offBtn'), () => bike.change(), () => {});

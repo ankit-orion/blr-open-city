@@ -319,3 +319,4 @@ html:not(.touch) #stars{left:50%;right:auto;top:58px;transform:translateX(-50%)}
 @media (max-height:520px){#rides .hd{display:none}#rides img{height:60px}#rides .tabs{margin:2px 0 8px}}
 @media (max-height:600px){html:not(.touch) #map{width:150px;height:150px}html:not(.touch) #speed{right:192px;font-size:38px}}
 .touch :is(#viewBtn,#mapBtn,#rideBtn,#menuBtn){min-width:0;padding:10px 12px;font-size:12.5px;letter-spacing:.08em}
+#pad #crouchBtn{display:none;right:calc(108px + env(safe-area-inset-right));bottom:calc(196px + env(safe-area-inset-bottom));width:86px;height:50px;border-radius:12px;font-size:16px}.onfoot #pad #crouchBtn{display:block}
