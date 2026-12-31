@@ -35,16 +35,17 @@ function textures() { if (TX) return TX; const r = lcg(77), tex = (c, rep, srgb)
   TX = { mN: tex(normalOf(gr, 1.5), [9, 9]), mR: tex(ro, [7, 7]), sN: tex(normalOf(st, 2.6), [26, 26]), wood: tex(wd, [6, 13], true), wN: tex(normalOf(wh, 1.1), [6, 13]) }; return TX; }
 
 // how dark the flat faces are against the worn edges
-const FLAT = { steel: 0.5, steelB: 0.62, frame: 0.72, poly: 0.8, bright: 0.86, wood: 0.9, check: 0.9, dark: 1, rubber: 0.85, sight: 1, lens: 1, brass: 0.9, dot: 1 };
+const FLAT = { steel: 0.5, steelB: 0.62, frame: 0.72, fde: 0.8, poly: 0.8, bright: 0.86, wood: 0.9, check: 0.9, dark: 1, rubber: 0.85, sight: 1, lens: 1, brass: 0.9, dot: 1 };
 export function gunMaterials() { const T = textures(), std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, ...o }), v2 = (a) => new THREE.Vector2(a, a);
   return {
-    steel: std({ color: 0x5b5e63, roughness: 1, metalness: 0.85, roughnessMap: T.mR, normalMap: T.mN, normalScale: v2(0.3), envMapIntensity: 1.0 }), // blued: near black on the flats, grey where it has worn
-    steelB: std({ color: 0x6f7378, roughness: 0.95, metalness: 0.88, roughnessMap: T.mR, normalMap: T.mN, normalScale: v2(0.24), envMapIntensity: 1.0 }), // a lighter, harder finish: receivers, the revolver
+    steel: std({ color: 0x5b5e63, roughness: 0.92, metalness: 0.85, roughnessMap: T.mR, normalMap: T.mN, normalScale: v2(0.3), envMapIntensity: 1.9 }), // blued: near black on the flats, grey where it has worn
+    steelB: std({ color: 0x6f7378, roughness: 0.86, metalness: 0.88, roughnessMap: T.mR, normalMap: T.mN, normalScale: v2(0.24), envMapIntensity: 1.9 }), // a lighter, harder finish: receivers, the revolver
     bright: std({ color: 0xb9bdc2, roughness: 0.62, metalness: 1, roughnessMap: T.mR, normalMap: T.mN, normalScale: v2(0.18), envMapIntensity: 1.4 }), // bare steel: the bolt, the barrel's hood
-    frame: std({ color: 0x2b2c2f, roughness: 0.6, metalness: 0.05, normalMap: T.mN, normalScale: v2(0.22) }), // moulded plastic, smooth
+    frame: std({ color: 0x34363a, roughness: 0.52, metalness: 0.05, envMapIntensity: 1.5, normalMap: T.mN, normalScale: v2(0.22) }), // moulded plastic, smooth
     poly: std({ color: 0x242527, roughness: 0.86, metalness: 0, normalMap: T.sN, normalScale: v2(0.9) }), // the same, stippled for the hand
     wood: std({ color: 0xffffff, map: T.wood, roughness: 0.44, metalness: 0, normalMap: T.wN, normalScale: v2(0.5) }),
     check: std({ color: 0x4a2c16, roughness: 0.8, metalness: 0, normalMap: T.sN, normalScale: v2(1.3) }), // checkering cut into the wood
+    fde: std({ color: 0x8a7654, roughness: 0.74, metalness: 0.02, normalMap: T.mN, normalScale: v2(0.3) }), // sand-coloured furniture: stock, handguard and grip of the rifle
     rubber: std({ color: 0x141414, roughness: 0.95, metalness: 0 }),
     dark: std({ color: 0x030303, roughness: 1, metalness: 0 }), // holes, slots, bores
     sight: std({ color: 0x1b1c1e, roughness: 0.7, metalness: 0.2 }),
@@ -174,7 +175,7 @@ function shotgun(M) { const g = kit(M), s = kit(M);
 
 // ---------- the carbine ----------
 function rifle(M) { const g = kit(M), s = kit(M);
-  g.plate([[-0.022, 0.022], [-0.032, -0.012], [-0.05, -0.066], [-0.014, -0.072], [-0.002, -0.02], [0.012, 0.022]], 0.026, 'poly', { bevel: 0.0032, seg: 3 }); // grip
+  g.plate([[-0.022, 0.022], [-0.032, -0.012], [-0.05, -0.066], [-0.014, -0.072], [-0.002, -0.02], [0.012, 0.022]], 0.026, 'fde', { bevel: 0.0032, seg: 3 }); // grip
   g.plate([[-0.06, 0.02], [-0.06, 0.052], [0.17, 0.052], [0.17, 0.03], [0.138, 0.01], [0.066, 0.01], [0.058, 0.02]], 0.03, 'steelB', { bevel: 0.0026 }); // lower receiver, deep at the front for the magazine
   g.bar(-0.06, 0.17, 0.05, 0.076, 0.034, 'steelB', { ct: 0.0075, cb: 0.0006, bevel: 0.0016 }); // upper receiver
   g.rail(-0.05, 0.41, 0.0755);
@@ -186,10 +187,10 @@ function rifle(M) { const g = kit(M), s = kit(M);
   g.plate([[0.109, -0.128], [0.112, -0.136], [0.162, -0.123], [0.159, -0.115]], 0.0245, 'frame', { bevel: 0.0014 }); // and its floor
   g.plate([[0.008, -0.017], [0.066, -0.011], [0.066, -0.0072], [0.008, -0.0132]], 0.012, 'steelB', { bevel: 0.0009 }); g.plate([[0.026, 0.016], [0.022, -0.002], [0.0245, -0.008], [0.029, -0.0075], [0.034, 0.016]], 0.006, 'steel', { bevel: 0.0011 }); // trigger guard, trigger
   g.tube(0.0128, 0.16, 'steel', 0.05, -0.138, { seg: 16 }).tube(0.0145, 0.008, 'steel', 0.05, -0.064, { seg: 16 }); // the tube the stock slides on
-  g.plate([[-0.098, 0.07], [-0.262, 0.072], [-0.272, 0.064], [-0.272, -0.04], [-0.256, -0.046], [-0.2, -0.008], [-0.102, 0.028]], 0.03, 'frame', { bevel: 0.004, seg: 3, holes: [[[-0.135, 0.03], [-0.232, 0.03], [-0.246, -0.016], [-0.215, -0.003]]] }); // the stock, with its open middle
+  g.plate([[-0.098, 0.07], [-0.262, 0.072], [-0.272, 0.064], [-0.272, -0.04], [-0.256, -0.046], [-0.2, -0.008], [-0.102, 0.028]], 0.03, 'fde', { bevel: 0.004, seg: 3, holes: [[[-0.135, 0.03], [-0.232, 0.03], [-0.246, -0.016], [-0.215, -0.003]]] }); // the stock, with its open middle
   g.plate([[-0.271, 0.068], [-0.2815, 0.062], [-0.2815, -0.04], [-0.271, -0.046]], 0.032, 'rubber', { bevel: 0.0028 }); // its pad
   g.plate([[-0.2, 0.012], [-0.2, 0.019], [-0.16, 0.026], [-0.16, 0.019]], 0.0312, 'steel', { bevel: 0.0008 }); // the lever that lets it slide
-  g.bar(0.17, 0.42, 0.026, 0.0762, 0.04, 'frame', { ct: 0.0115, cb: 0.0115, bevel: 0.002 }); g.tube(0.0215, 0.012, 'steelB', 0.052, 0.173, { seg: 18 }); // handguard, eight-sided, and the nut that holds it
+  g.bar(0.17, 0.42, 0.026, 0.0762, 0.04, 'fde', { ct: 0.0115, cb: 0.0115, bevel: 0.002 }); g.tube(0.0215, 0.012, 'steelB', 0.052, 0.173, { seg: 18 }); // handguard, eight-sided, and the nut that holds it
   g.slots([[0.192, 0.0455], [0.192, 0.0565], [0.216, 0.0565], [0.216, 0.0455]], 6, 0.036, 0.0408); for (let i = 0; i < 6; i++) g.bar(0.192 + i * 0.036, 0.216 + i * 0.036, 0.0255, 0.0272, 0.012, 'dark', { ct: 0, cb: 0 }); // slots along its sides and underneath
   g.tube(0.0078, 0.19, 'steel', 0.052, 0.5, { seg: 14 }).tube(0.011, 0.05, 'steel', 0.052, 0.6, { seg: 14 }).tube(0.0055, 0.0506, 'dark', 0.052, 0.6005); for (let i = 0; i < 3; i++) g.bar(0.584 + i * 0.012, 0.59 + i * 0.012, 0.047, 0.057, 0.0226, 'dark', { ct: 0.002, cb: 0.002 }); // barrel, and the slotted piece on its end
   for (const x of [-0.0062, 0.0062]) g.plate([[-0.036, 0.083], [-0.036, 0.106], [-0.03, 0.11], [-0.022, 0.106], [-0.02, 0.083]], 0.0026, 'sight', { x, bevel: 0.0005 }); g.bar(-0.038, -0.018, 0.083, 0.0905, 0.018, 'sight', { ct: 0.001 }); // rear sight
