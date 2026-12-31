@@ -18,7 +18,7 @@ const canvas = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.get('ao') === '0', /* otherwise the smoothing is done in post.js's own buffer */ powerPreference: 'high-performance' });
 const DPR = Math.min(window.devicePixelRatio || 1, Q.has('dpr') ? +Q.get('dpr') : 1.5);
 renderer.setPixelRatio(DPR); renderer.setSize(innerWidth, innerHeight);
-renderer.outputColorSpace = THREE.SRGBColorSpace; { const tm = Q.get('tm') || 'aces'; /* a film curve: deep shade, highlights that roll off, colour that thins as it brightens. The neutral curve kept every colour pure, which is what a drawing looks like */ renderer.toneMapping = tm === 'aces' ? THREE.ACESFilmicToneMapping : tm === 'agx' ? THREE.AgXToneMapping : THREE.NeutralToneMapping; renderer.toneMappingExposure = +(Q.get('exp') || (tm === 'aces' ? 0.8 : tm === 'agx' ? 1.25 : 0.98)); }
+renderer.outputColorSpace = THREE.SRGBColorSpace; { const tm = Q.get('tm') || 'aces'; /* a film curve: deep shade, highlights that roll off, colour that thins as it brightens. The neutral curve kept every colour pure, which is what a drawing looks like */ renderer.toneMapping = tm === 'aces' ? THREE.ACESFilmicToneMapping : tm === 'agx' ? THREE.AgXToneMapping : THREE.NeutralToneMapping; renderer.toneMappingExposure = +(Q.get('exp') || (tm === 'aces' ? 0.95 : tm === 'agx' ? 1.25 : 0.98)); }
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 setAniso(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
 const LIGHT = PHONE || first(renderer, Q)[1] === 'low'; early(LIGHT);
@@ -34,11 +34,11 @@ scene.background = HAZE;
 // map chunks that are switched off do not need their transforms walked every frame (there are thousands of them)
 const baseUMW = THREE.Object3D.prototype.updateMatrixWorld; function skipHidden(force) { if (this.visible) baseUMW.call(this, force); }
 // a pale veil over the sky photo: Bengaluru's sky is milky near the horizon, not deep blue
-const skyHaze = new THREE.Mesh(new THREE.SphereGeometry(5200, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, uniforms: { uCol: { value: new THREE.Color(0xcfdcec) }, uA: { value: new THREE.Vector2(0.3, 0.02) } },
+const skyHaze = new THREE.Mesh(new THREE.SphereGeometry(5200, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, uniforms: { uCol: { value: new THREE.Color(0xcfdcec) }, uA: { value: new THREE.Vector2(0.1, 0.0) } },
   vertexShader: 'varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: 'varying vec3 vDir; uniform vec3 uCol; uniform vec2 uA; void main() { float h = clamp(vDir.y, 0.0, 1.0); float a = mix(uA.x, uA.y, smoothstep(0.0, 0.55, h)); gl_FragColor = vec4(uCol * 1.3, a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
 skyHaze.frustumCulled = false; skyHaze.renderOrder = -10; scene.add(skyHaze);
-const sun = new THREE.DirectionalLight(0xffdfb6, 5.9);
+const sun = new THREE.DirectionalLight(0xffdfb6, 6.8);
 sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.06;
 const SH = 88; Object.assign(sun.shadow.camera, { left: -SH, right: SH, top: SH, bottom: -SH, near: 10, far: 900 }); sun.shadow.camera.updateProjectionMatrix();
 scene.add(sun, sun.target);
@@ -61,7 +61,7 @@ async function loadSky() {
   const dir = new THREE.Vector3(Math.sin(theta) * Math.cos(phi), Math.cos(theta), Math.sin(theta) * Math.sin(phi)); if (!tex.flipY) dir.y = Math.cos(theta);
   { let r = 0, g = 0, b = 0, n = 0; const yy = Math.floor(h * 0.485); for (let x = 0; x < w; x += 8) { const i = (yy * w + x) * 4; const f = (k) => (half ? THREE.DataUtils.fromHalfFloat(d[i + k]) : d[i + k]); r += Math.min(f(0), 4); g += Math.min(f(1), 4); b += Math.min(f(2), 4); n++; } HAZE.setRGB((r / n) * 0.9, (g / n) * 0.9, (b / n) * 0.9); scene.fog.color.copy(HAZE); window.__ride.haze = HAZE; }
   sunDir.copy(dir).normalize(); if (sunDir.y < 0.25) { sunDir.y = 0.45; sunDir.normalize(); }
-  scene.background = tex; scene.environment = tex; scene.backgroundIntensity = 0.98; scene.environmentIntensity = 0.62; import('./vehicles.js').then((m) => m.setVehicleEnvironment(tex)); // sky fill kept well under the sun, so shade reads as shade
+  scene.background = tex; scene.environment = tex; scene.backgroundIntensity = 0.74; scene.environmentIntensity = 0.5; /* a deep blue sky and a hard sun: shade that is really dark next to walls that are really lit */ import('./vehicles.js').then((m) => m.setVehicleEnvironment(tex)); // sky fill kept well under the sun, so shade reads as shade
   window.__ride.sunDir = sunDir;
 }
 
