@@ -43,7 +43,7 @@ export function gunMaterials() { const T = textures(), std = (o) => new THREE.Me
     bright: std({ color: 0xb9bdc2, roughness: 0.62, metalness: 1, roughnessMap: T.mR, normalMap: T.mN, normalScale: v2(0.18), envMapIntensity: 1.4 }), // bare steel: the bolt, the barrel's hood
     frame: std({ color: 0x34363a, roughness: 0.52, metalness: 0.05, envMapIntensity: 1.5, normalMap: T.mN, normalScale: v2(0.22) }), // moulded plastic, smooth
     poly: std({ color: 0x242527, roughness: 0.86, metalness: 0, normalMap: T.sN, normalScale: v2(0.9) }), // the same, stippled for the hand
-    wood: std({ color: 0xffffff, map: T.wood, roughness: 0.44, metalness: 0, normalMap: T.wN, normalScale: v2(0.5) }),
+    wood: std({ color: 0xbfae9c, map: T.wood, roughness: 0.5, metalness: 0, normalMap: T.wN, normalScale: v2(0.5) }),
     check: std({ color: 0x4a2c16, roughness: 0.8, metalness: 0, normalMap: T.sN, normalScale: v2(1.3) }), // checkering cut into the wood
     fde: std({ color: 0x8a7654, roughness: 0.74, metalness: 0.02, normalMap: T.mN, normalScale: v2(0.3) }), // sand-coloured furniture: stock, handguard and grip of the rifle
     rubber: std({ color: 0x141414, roughness: 0.95, metalness: 0 }),
