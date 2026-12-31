@@ -48,7 +48,7 @@ RIDES.heli = { id: 'heli', heli: true, kind: 'heli', mass: 1600, name: 'Light he
 RIDES.gunship = { ...RIDES.heli, id: 'gunship', kind: 'gunship', mass: 6800, name: 'Attack helicopter', top: 'up to 450 km/h', probes: [[4.4, 0.9], [2.6, 1.3], [0, 1.4], [-3.4, 0.6], [-7.6, 0.6]], halfL: 5.1, halfW: 1.25, front: 3, out: 4.4, eye: [0, 2.8, -1.44], cam: { d: 20, dv: 0.05, h: 3.1, look: 5, min: 7, fov: 58 } };
 export const RIDE_IDS = ['cycle', 'moto', 'car', 'gunship']; // built at the start; the rest when first asked for
 // ---------- on foot, and the vehicles of the street ----------
-RIDES.foot = { id: 'foot', foot: true, mass: 75, name: 'On foot', by: 'on foot', probes: [[0, 0.28]], halfL: 0.3, halfW: 0.3, front: 0.1, eye: [0, 1.6, 0], pitch: 0, fov: 72, gunCam: [3.1, 0.55, 1.68], cam: { d: 3.9, dv: 0.06, h: 1.35, look: 2, min: 0.7, fov: 58 },
+RIDES.foot = { id: 'foot', foot: true, mass: 75, name: 'On foot', by: 'on foot', probes: [[0, 0.28]], halfL: 0.3, halfW: 0.3, front: 0.1, eye: [0, 1.6, 0], pitch: 0, fov: 72, gunCam: [3.1, 0.55, 1.68], cam: { d: 3.4, dv: 0.05, h: 1.4, look: 2, min: 0.7, fov: 64 },
   walk: 3.9, run: 6.2, keys: '<b>W</b><b>A</b><b>S</b><b>D</b> move <b>Shift</b> sprint <b>Space</b> jump <b>Enter</b> get in <b>Q</b> next gun <b>click</b> fire <b>V</b> view <b>drag</b> look <b>M</b> sound' };
 const CARKEYS = '<b>W</b> throttle <b>S</b> brake, hold to reverse <b>A</b><b>D</b> steer <b>Space</b> horn <b>V</b> view <b>drag</b> look <b>M</b> sound';
 // their sizes, wheelbase, seat and eye come from the model when it is first taken (fit() below)
