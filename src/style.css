@@ -129,6 +129,7 @@ html,body{margin:0;height:100%;background:#0b0d10;overflow:hidden;font:500 15px/
 #ammo{position:absolute;right:30px;bottom:176px;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
 .armed #placeCard{visibility:hidden}
 #gunBtn{left:calc(92px + env(safe-area-inset-left));bottom:calc(110px + env(safe-area-inset-bottom));width:82px;height:44px;border-radius:12px}
+#pad #jumpBtn{display:none;right:calc(14px + env(safe-area-inset-right));bottom:calc(196px + env(safe-area-inset-bottom));width:86px;height:50px;border-radius:12px;font-size:16px}.onfoot #pad #jumpBtn{display:block}
 #pad #fireBtn,#pad #swapBtn{display:none}
 .armed #pad #fireBtn,.armed #pad #swapBtn{display:block}
 #pad #fireBtn{right:calc(14px + env(safe-area-inset-right));bottom:calc(122px + env(safe-area-inset-bottom));width:86px;height:86px;border-radius:50%;background:#c8321fe6;border-color:#fff;font-size:17px}
