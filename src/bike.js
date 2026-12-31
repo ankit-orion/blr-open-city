@@ -18,7 +18,7 @@ import { SET } from './settings.js';
 export function settle(s, to, w, dt) { const d = s[0] - to, k = (s[1] + w * d) * dt, e = Math.exp(-w * dt); s[1] = (s[1] - w * k) * e; s[0] = to + (d + k) * e; return s[0]; }
 const PROBES = [[0.6, 0.26], [0.02, 0.3], [-0.62, 0.26]], RING = []; for (let k = 0; k < 16; k++) RING.push(Math.cos((k * Math.PI) / 8), Math.sin((k * Math.PI) / 8)); // the cycle's three circles (metres ahead of its middle, radius), and the directions tried when one is stuck
 // what the traffic weighs, for knocks (kg)
-const MASS = { hatch: 1050, sedan: 1300, suv: 1900, tempo: 3500, bus: 12000, auto: 400, scooter: 170, motorbike: 210, wedge: 1420, gt: 1600, crossover: 1250, classic: 1150, mpv: 1550, luxury: 1950, police: 1750, sportbike: 200, commuter: 150, escooter: 150 };
+const MASS = { hatch: 1050, sedan: 1300, suv: 1900, tempo: 3500, bus: 12000, auto: 400, scooter: 170, motorbike: 210, wedge: 1420, gt: 1600, crossover: 1250, classic: 1150, mpv: 1550, luxury: 1950, police: 1750, sportbike: 200, commuter: 150, escooter: 150, razor: 1480, track: 1380, hyper: 1300, muscle: 1720 };
 const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyV', 'KeyC', 'KeyT', 'Space', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'KeyE', 'ShiftLeft', 'KeyG', 'KeyQ', 'KeyR', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 export class Bike {
   constructor(ctx) {

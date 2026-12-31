@@ -19,6 +19,10 @@ export const KIND = {
   // more of them (src/vehicles_more.js): two sports cars, a crossover, an old saloon, a people carrier, a big saloon, the police jeep and three two-wheelers
   wedge: { cap: 6, speed: 15, colors: [0xe0a800, 0xc8460a, 0xf0f0ee, 0x14151a, 0x5c9a1c] },
   gt: { cap: 6, speed: 14, colors: [0x0f3d2e, 0x10131a, 0x8d9196, 0x6a0f16, 0x1c2f5c] },
+  razor: { cap: 4, speed: 15, colors: [0x174a58, 0x1f5f6e, 0x33414a, 0xe9e9e6] },
+  track: { cap: 4, speed: 15, colors: [0x2a2c30, 0x1a1b1e, 0x4a4d52, 0xd8d8d4] },
+  hyper: { cap: 4, speed: 15, colors: [0xa8120f, 0xc21a12, 0x0e3f9a, 0xd89a08] },
+  muscle: { cap: 4, speed: 14, colors: [0x5a5d62, 0x3a3d42, 0x14151a, 0x1d3f8a, 0x8a1a14] },
   crossover: { cap: 40, speed: 10.5, colors: [0xb5471b, 0xf2f2f0, 0x8d9196, 0x22407a, 0x9a1f1f, 0x1c1d20] },
   classic: { cap: 16, speed: 8, colors: [0x9fb4a8, 0xe9e2cc, 0xf0f0ee, 0x1c1d20, 0x5b7f9e, 0x7a2a22] },
   mpv: { cap: 30, speed: 10, colors: [0xf2f2f0, 0xf2f2f0, 0xc9cccf, 0x8d9196, 0x5a4a3c] },
@@ -30,8 +34,8 @@ export const KIND = {
 };
 export const TWO = new Set(['scooter', 'motorbike', 'sportbike', 'commuter', 'escooter']);
 const oneOf = (h, list) => { let a = 0; for (const [k, p] of list) { a += p; if (h < a) return k; } return list[0][0]; };
-const PARK2 = [['scooter', 0.34], ['commuter', 0.22], ['motorbike', 0.22], ['escooter', 0.18], ['sportbike', 0.04]], PARK4 = [['hatch', 0.36], ['crossover', 0.16], ['sedan', 0.12], ['suv', 0.1], ['mpv', 0.09], ['classic', 0.05], ['luxury', 0.03], ['gt', 0.008], ['wedge', 0.007], ['auto', 0.055], ['tempo', 0.02]];
-const MOVING = [['scooter', 0.17], ['motorbike', 0.12], ['commuter', 0.09], ['escooter', 0.07], ['sportbike', 0.02], ['auto', 0.17], ['hatch', 0.08], ['crossover', 0.06], ['sedan', 0.045], ['suv', 0.05], ['mpv', 0.035], ['classic', 0.015], ['luxury', 0.012], ['gt', 0.005], ['wedge', 0.003], ['bus', 0.035], ['tempo', 0.02]];
+const PARK2 = [['scooter', 0.34], ['commuter', 0.22], ['motorbike', 0.22], ['escooter', 0.18], ['sportbike', 0.04]], PARK4 = [['hatch', 0.336], ['crossover', 0.16], ['sedan', 0.12], ['suv', 0.1], ['mpv', 0.09], ['classic', 0.05], ['luxury', 0.03], ['gt', 0.008], ['wedge', 0.007], ['auto', 0.055], ['tempo', 0.02], ['razor', 0.006], ['track', 0.006], ['hyper', 0.006], ['muscle', 0.006]];
+const MOVING = [['scooter', 0.17], ['motorbike', 0.12], ['commuter', 0.09], ['escooter', 0.07], ['sportbike', 0.02], ['auto', 0.17], ['hatch', 0.064], ['crossover', 0.06], ['sedan', 0.045], ['suv', 0.05], ['mpv', 0.035], ['classic', 0.015], ['luxury', 0.012], ['gt', 0.005], ['wedge', 0.003], ['bus', 0.035], ['tempo', 0.02], ['razor', 0.004], ['track', 0.004], ['hyper', 0.004], ['muscle', 0.004]];
 const pickKind = (h) => { let a = 0; for (const [k, p] of MOVING) { a += p; if (h < a) return k; } return 'hatch'; };
 
 // Who sits where on a moving vehicle. The people themselves are the footpath's scanned models in seated clips
@@ -57,7 +61,7 @@ const SEATS = {
   luxury: { r: 50, list: [{ pose: 'drive', flags: INSIDE }] },
   police: { r: 60, list: [{ pose: 'drive_suv', flags: INSIDE, av: 1 }, { o: [0.74, 0, -0.02], pose: 'sit', flags: INSIDE, av: 1 }] }, // two officers
 };
-SEATS.sportbike = SEATS.commuter = SEATS.motorbike; SEATS.escooter = SEATS.scooter;
+SEATS.sportbike = SEATS.commuter = SEATS.motorbike; SEATS.escooter = SEATS.scooter; SEATS.razor = SEATS.track = SEATS.hyper = SEATS.wedge; SEATS.muscle = SEATS.gt;
 // the bus's double seats: rows 0.8 m apart either side of the aisle, none beside the middle door (see buildBus in vehicles.js)
 for (let z = -5.1; z < 3.9; z += 0.8) for (const sd of [1, -1]) { if (sd > 0 && z > -1.7 && z < 0.25) continue; for (const dx of [0.2, -0.2]) SEATS.bus.list.push({ o: [sd * (0.74 + dx) + 0.72, -0.055, z + 0.165 - 4.55], pose: 'sit', p: 0.2, flags: INSIDE, far: true }); }
 
@@ -73,7 +77,7 @@ export function buildTraffic({ scene, roads, ground, city, W }) {
   // during the picture pass (so it costs no draw call) and gets them just for the shadow pass.
   const VM = createVehicleMaterials(); for (const k of ['paint', 'trim', 'glass', 'chrome', 'lights', 'interior', 'plate']) patchDents(VM[k], k); const casterMat = new THREE.MeshBasicMaterial();
   const NEAR_IN = 18, NEAR_OUT = 22, MID_IN = 68, MID_OUT = 78, SHADOW_R = 125;
-  const NEAR_CAP = { hatch: 14, sedan: 10, suv: 10, auto: 14, bus: 4, scooter: 40, motorbike: 40, tempo: 6, wedge: 3, gt: 3, crossover: 10, classic: 6, mpv: 8, luxury: 5, police: 6, sportbike: 12, commuter: 30, escooter: 26 };
+  const NEAR_CAP = { hatch: 14, sedan: 10, suv: 10, auto: 14, bus: 4, scooter: 40, motorbike: 40, tempo: 6, wedge: 3, gt: 3, crossover: 10, classic: 6, mpv: 8, luxury: 5, police: 6, sportbike: 12, commuter: 30, escooter: 26, razor: 3, track: 3, hyper: 3, muscle: 3 };
   const group = new THREE.Group(); scene.add(group); const pools = {};
   const mk = (geo, mat, cap, colored, shadow = true) => { const im = new THREE.InstancedMesh(geo, mat, cap); im.count = 0; im.frustumCulled = false; im.castShadow = shadow; im.receiveShadow = true; if (colored) { im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); } group.add(im); return im; };
   const caster = (geo, cap) => { const im = new THREE.InstancedMesh(geo, casterMat, cap); im.count = 0; im.frustumCulled = false; im.castShadow = true; im.userData.n = 0; im.onBeforeShadow = function () { this.count = this.userData.n; }; im.onAfterShadow = function () { this.count = 0; }; group.add(im); return im; };
@@ -327,7 +331,7 @@ export function buildTraffic({ scene, roads, ground, city, W }) {
   const shove = (c, dx, dz, wx, wz) => { const l = Math.hypot(dx, dz); if (l < 0.8 || c.fall || c.own) return; if (l > 7 && !c.burnt) { c.shot = (c.shot || 0) + (l - 6) * 0.9; if (c.shot >= lifeOf(c)) light(c, undefined, true); } if (c.body) { c.body.wake(dx * 0.9, 0.2 + l * 0.08, dz * 0.9, clamp(((wz - c.z) * dx - (wx - c.x) * dz) * 0.2, -2.5, 2.5)); if (!flying.includes(c)) flying.push(c); return; } const k = Math.min(1, 9 / l), tq = ((wz - c.z) * dx - (wx - c.x) * dz) / ((c.halfL || c.hl || 1.9) ** 2 + 0.6), v0 = c.v || 0; c.push = { x: dx * k + Math.sin(c.a) * v0 * 0.6, z: dz * k + Math.cos(c.a) * v0 * 0.6, w: clamp(tq * k * 0.8, -3, 3) }; c.v = 0; if (c.e) c.daze = 2 + Math.min(4, l * 0.5); else if (!sliding.includes(c)) sliding.push(c); };
   // ---------- gunfire ----------
   // the first vehicle a line meets between t0 and `most`: { t, o, rider } (rider: whoever sits on a two-wheeler, above the machine) or null
-  const HIGH = { hatch: 1.45, sedan: 1.42, suv: 1.76, tempo: 2.1, bus: 3, auto: 1.72, scooter: 0.98, motorbike: 0.98, wedge: 1.12, gt: 1.28, crossover: 1.6, classic: 1.44, mpv: 1.77, luxury: 1.46, police: 1.82, sportbike: 0.98, commuter: 0.98, escooter: 0.98 };
+  const HIGH = { hatch: 1.45, sedan: 1.42, suv: 1.76, tempo: 2.1, bus: 3, auto: 1.72, scooter: 0.98, motorbike: 0.98, wedge: 1.12, gt: 1.28, crossover: 1.6, classic: 1.44, mpv: 1.77, luxury: 1.46, police: 1.82, sportbike: 0.98, commuter: 0.98, escooter: 0.98, razor: 1.12, track: 1.25, hyper: 1.2, muscle: 1.37 };
   function slab(o, x, y, z, a, hl, hw, y0, y1, ox, oy, oz, dx, dy, dz, t0, most) { const s = Math.sin(a), k = Math.cos(a), rx = ox - x, rz = oz - z; let lo = t0, hi = most; for (const [p, d, m, q] of [[rx * s + rz * k, dx * s + dz * k, -hl, hl], [rx * k - rz * s, dx * k - dz * s, -hw, hw], [oy, dy, y0, y1]]) { if (Math.abs(d) < 1e-6) { if (p < m || p > q) return -1; continue; } let u = (m - p) / d, v = (q - p) / d; if (u > v) { const w = u; u = v; v = w; } if (u > lo) lo = u; if (v < hi) hi = v; if (lo > hi) return -1; } return lo; }
   function ray(ox, oy, oz, dx, dy, dz, t0, most) { let best = null; const test = (o, hl, hw, moving) => { const ex = o.x - ox, ez = o.z - oz, al = ex * dx + ez * dz; if (al < -8 || al > most + 8 || ex * ex + ez * ez - al * al > 90) return; const y = o.y || 0, f = o.fall; let t; if (f) { t = slab(o, f.x, 0, f.z, f.a, 0.95, 0.6, y, y + 0.7, ox, oy, oz, dx, dy, dz, t0, best ? best.t : most); if (t >= 0) best = { t, o, rider: false }; return; }
       t = slab(o, o.x, 0, o.z, o.a, hl, hw, y + 0.02, y + (HIGH[o.kind] || o.high || 1.1), ox, oy, oz, dx, dy, dz, t0, best ? best.t : most); if (t > t0) best = { t, o, rider: false }; if (best && best.o === o && !best.rider && moving && !lies[o.kind]) { /* through a window (or into an auto, which has none): somebody in there may be in the way */ const e = best.t, h = oy + dy * e - y, top = HIGH[o.kind]; if (o.kind === 'auto' ? h > 0.55 : h > top * 0.56 && h < top * 0.97) for (const s of sitting(o)) { if (o.deadS && o.deadS[s.seed]) continue; const q = slab(o, s.x, 0, s.z, o.a, 0.26, 0.27, y + s.sy - 0.1, y + s.sy + 0.86, ox, oy, oz, dx, dy, dz, e, e + 4); if (q >= 0 && (!best.seat || q < best.t)) best = { t: q, o, rider: false, seat: s, at: e }; } }
