@@ -11,7 +11,6 @@ import { TUNE, makeQuality } from './quality.js';
 import { NET } from './early.js';
 import { makeTouchPad } from './touchpad.js';
 import { loadFlyovers, makeFlyovers, raisedRuns } from './flyover.js';
-import { makePlaceCard } from './placecard.js';
 import { waterTime } from './materials.js';
 import { RIDES, GARAGE, RIDE_IDS, ridePictures, heroPicture } from './rides.js';
 import { buildPeople } from './people.js';
@@ -22,7 +21,6 @@ import { makeBlast } from './blast.js';
 import { makeLife } from './life.js';
 import { makePolice } from './police.js';
 import { makeDogs } from './dogs.js';
-import { makeChai } from './chai.js';
 import { makeRidePick } from './ridepick.js';
 import { makeMenu } from './menu.js';
 import { SET, onOpt } from './settings.js';
@@ -91,7 +89,7 @@ export async function extend(ctx) {
     { const mph = SET.units === 'mph', sp = Math.round(Math.abs(bike.v) * (mph ? 2.23694 : 3.6)); if (sp !== kmhWas) { kmhWas = sp; elKmh.textContent = sp; } if (mph !== mphWas) { mphWas = mph; elUnit.textContent = mph ? 'mph' : 'km/h'; } } { const al = bike.ride.heli ? (bike.air.land ? 'Landed' : bike.air.auto ? 'Landing, ' + Math.round(bike.air.alt) + ' m' : Math.round(bike.air.alt) + ' m up') : ''; if (al !== altWas) { altWas = al; elAlt.textContent = al; elAlt.hidden = !al; const ob = $('offBtn'); if (ob) ob.textContent = bike.ride.heli ? (bike.air.land ? 'Get out' : 'Land') : 'In / out'; } } if (bike.dist > 60 && !hud.dataset.q && !bike.ride.heli /* there the keys stay: they are its own */) { hud.dataset.q = 1; $('keys').classList.add('quiet'); } hudT -= dt; if (hudT > 0) return; hudT = 0.12;
     const n = roads.nearest(bike.x, bike.z, 40, (r) => r.name); const name = n ? n.r.name : ''; if (name !== lastStreet) { lastStreet = name; elStreet.textContent = name || ' '; elKn.textContent = n ? n.r.kn : ''; }
     elArea.textContent = areaAt(bike.x, bike.z);
-    let near = '', nd = 85; for (const l of city.landmarks) { const d = Math.hypot(l.x - bike.x, l.z - bike.z); if (d < nd) { nd = d; near = l.n; } } for (const l of city.extra || []) if (Math.hypot(l.x - bike.x, l.z - bike.z) < 110) near = l.n; /* a place added by hand is named first */ if (near !== lastNear) { lastNear = near; elNear.textContent = near ? 'Near ' + near : ''; }
+    let near = '', nd = 85; for (const l of city.landmarks) { const d = Math.hypot(l.x - bike.x, l.z - bike.z); if (d < nd) { nd = d; near = l.n; } } for (const l of city.extra || []) if (Math.hypot(l.x - bike.x, l.z - bike.z) < 110) near = l.n; /* a place added by hand is named first */ if (near !== lastNear) { lastNear = near; if (elNear) elNear.textContent = near ? 'Near ' + near : ''; }
     // map: heading up, 190 m across the radius
     const S = map.width, R = 190, k = S / 2 / R, c = Math.cos(bike.h), s = Math.sin(bike.h); mg.clearRect(0, 0, S, S); mg.save(); mg.beginPath(); mg.arc(S / 2, S / 2, S / 2, 0, 7); mg.clip(); mg.fillStyle = 'rgba(18,22,28,0.82)'; mg.fillRect(0, 0, S, S); mg.lineCap = 'round'; mg.lineJoin = 'round';
     const tx = (x, z) => [S / 2 + ((x - bike.x) * c + (z - bike.z) * s) * k, S / 2 + (-(x - bike.x) * s + (z - bike.z) * c) * k];
@@ -145,15 +143,14 @@ export async function extend(ctx) {
 
   // the card for the real place being passed (name, what it is, website): see placecard.js
   const MZ = 110574, MX = 111320 * Math.cos((index.meta.lat0 * Math.PI) / 180), nearBuf = [];
-  const pcard = Q.has('fly') ? null : makePlaceCard({ THREE, scene, hud, near: (x, z, r) => tiles.placesNear(x, z, r, nearBuf), toLatLon: (x, z) => [index.meta.lat0 - z / MZ, index.meta.lon0 + x / MX], blocked: () => state.mode !== 'ride' || !SET.cards || !!(bigmap && bigmap.open) || !!bike.sink }); W.placeCard = pcard;
+  const pcard = null; /* the card with a place's address and link is gone: the street name stays, top left */
   // hurt, and what comes after it
   const life = makeLife({ W, bike, places: (x, z, r) => tiles.placesNear(x, z, r, []), go: (x, z, then) => { if (!bike.ride.foot) bike.setRide(bike.rideId); jump(x, z, undefined, () => { if (!bike.ride.foot && !bike.ride.heli) bike.getOff(); then(); }); } }); W.life = window.__ride.life = life; bike.onFall = (v) => { life.hurt((v - 7) * 10, bike.x, bike.z, 'fall', 1); };
   const dogs = clutter ? makeDogs({ scene, W }) : null; W.dogs = window.__ride.dogs = dogs;
   const police = traffic && people ? makePolice({ scene, W, small: PHONE }) : null; W.police = window.__ride.police = police; const starEl = $('stars'); let starWas = '';
   const showStars = () => { if (!police || !starEl) return; const k = police.stars + (police.losing ? 'l' : ''); if (k === starWas) return; starWas = k; starEl.hidden = !police.stars; starEl.classList.toggle('losing', police.losing); [...starEl.children].forEach((e, i) => e.classList.toggle('on', i < police.stars)); starEl.setAttribute('aria-label', police.stars + ' of 5 stars: the police are after you'); };
-  const chai = clutter && people ? makeChai({ scene, W, small: PHONE }) : null; W.chai = window.__ride.chai = chai;
   let held = false;
-  const menu = makeMenu({ state, bike, guns, audio, quality, bigmap, picker, chai }); W.menu = window.__ride.menu = menu;
+  const menu = makeMenu({ state, bike, guns, audio, quality, bigmap, picker }); W.menu = window.__ride.menu = menu;
   if (police) { police.off = !SET.police; onOpt((k, v) => { if (k === 'police') police.off = !v; }); }
   if (!Q.has('fly')) state.update = (dt) => {
     if (menu && menu.open) return; // everything waits while the menu is up
@@ -176,7 +173,7 @@ export async function extend(ctx) {
       if (!held) { const n = dt > 0.021 ? Math.ceil(dt / 0.017) : 1; for (let i = 0; i < n; i++) bike.update(dt / n); /* a slow computer works the ride out in the same small steps as a quick one, so it handles the same */ } bike.applyCamera(camera, dt); guns.update(dt); camera.updateMatrixWorld(); bike.sight(camera, uniforms.uSee.value); W.blast.quake(camera, dt); state.view = (PHONE ? Math.min(1100, 1500 * TUNE.view) : 1500 * TUNE.view) + Math.min(PHONE ? 300 : 900 * TUNE.view, up * 8); updateHud(dt); sinkFade(); getInNote(); if (pcard) pcard.update(dt, bike.x, bike.z, bike.h, bike.v, camera);
     }
     if (dogs && state.mode === 'ride') dogs.update(dt, bike, camera); if (clutter) clutter.update(dt, camera); if (W.litter) W.litter.update(camera);
-    if (police && state.mode === 'ride' && !held) { police.update(dt, camera); showStars(); } if (chai && state.mode === 'ride' && !held) chai.update(dt);
+    if (police && state.mode === 'ride' && !held) { police.update(dt, camera); showStars(); }
     if (traffic) traffic.update(dt, bike, camera);
     if (people.riders && state.mode !== 'intro') { if (!traffic) people.riders.begin(); bike.seatRider(people.riders, camera); }
     people.update(dt, state.mode === 'intro' ? { x: 1e6, z: 1e6 } : bike);

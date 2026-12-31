@@ -1,6 +1,6 @@
 # Bengaluru ride
 
-A ride through Bengaluru in the browser. The map is the real city: 50 km across, centred on HSR Layout, with every street, building outline and named place that OpenStreetMap has for it. You can ride a cycle, a motorbike or a supercar, from the rider's eyes or from behind. Ride past a shop, a bank or a mall and its real name comes up with a link to its website; open the map to search for any street, area or place and be put down there.
+A ride through Bengaluru in the browser. The map is the real city: 50 km across, centred on HSR Layout, with every street, building outline and named place that OpenStreetMap has for it. You can ride a cycle, a motorbike or a supercar, from the rider's eyes or from behind. Shops, banks and malls carry their real names on their boards; open the map to search for any street, area or place and be put down there.
 
 ## Run it
 

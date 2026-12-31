@@ -7,10 +7,10 @@ const KEYS = [
   ['On a cycle, motorbike or in a car', [['W', 'pedal or throttle'], ['S', 'brake, hold to go back'], ['A D', 'steer'], ['Shift', 'sprint (cycle)'], ['Space', 'bell or horn'], ['Enter', 'get off or out']]],
   ['On foot', [['W A S D', 'walk'], ['Shift', 'run'], ['Enter', 'get on or into the vehicle beside you'], ['G', 'gun out, gun away'], ['Q', 'next gun'], ['Click', 'fire'], ['Right-click', 'aim closer'], ['R', 'reload']]],
   ['In a helicopter', [['Space', 'up'], ['Shift', 'down'], ['W S', 'fly forward and back'], ['A D', 'turn'], ['Q E', 'slide sideways'], ['Enter', 'land, then get out']]],
-  ['Any time', [['V', 'view from the eyes or from behind'], ['Drag', 'look around'], ['T', 'the map: click a place to go there'], ['1 2 3 4', 'change ride'], ['B', 'chai sutta break'], ['M', 'sound on and off'], ['Esc', 'this menu']]],
+  ['Any time', [['V', 'view from the eyes or from behind'], ['Drag', 'look around'], ['T', 'the map: click a place to go there'], ['1 2 3 4', 'change ride'], ['M', 'sound on and off'], ['Esc', 'this menu']]],
 ];
 
-export function makeMenu({ state, bike, guns, audio, quality, bigmap, picker, chai }) {
+export function makeMenu({ state, bike, guns, audio, quality, bigmap, picker }) {
   const box = document.getElementById('menu'); if (!box) return null; let open = false, page = 'settings', fromCover = false; const fresh = [];
   // ---- the parts of a settings page
   const row = (label, note, control) => h('div', { class: 'srow' }, h('div', { class: 'sl' }, h('b', { text: label }), note ? h('span', { text: note }) : null), h('div', { class: 'sc' }, control));
@@ -33,14 +33,12 @@ export function makeMenu({ state, bike, guns, audio, quality, bigmap, picker, ch
     head('Game'),
     row('Police', 'Off: no stars and nobody chases you.', tog('police')),
     row('Blood', '', tog('blood')),
-    row('Shop names', 'The card for the real place you are passing.', tog('cards')),
-    row('Chai Sutta reminders', 'The button and the B key work either way.', tog('chai')),
     h('div', { class: 'srow last' }, h('button', { type: 'button', class: 'ghost', text: 'Reset to defaults', onclick: () => { resetOpts(); quality.set('auto'); fresh.forEach((f) => f()); } })));
   const controls = h('div', { class: 'mpage', 'data-page': 'controls' }, ...KEYS.flatMap(([t, list]) => [head(t), h('dl', { class: 'keys' }, ...list.flatMap(([k, what]) => [h('dt', {}, ...k.split(' ').map((x) => h('kbd', { text: x }))), h('dd', { text: what })]))]));
   const pane = h('section', { class: 'mpane' }, settings, controls);
   const item = (text, key, act, id) => h('button', { type: 'button', class: 'mi', 'data-id': id || '', onclick: act }, h('span', { text }), key ? h('kbd', { text: key }) : null);
   const title = h('div', { class: 'mtitle' }), where = h('div', { class: 'mwhere' });
-  const playing = [item('Resume', 'Esc', () => close()), item('Map', 'T', () => { close(); if (bigmap) bigmap.toggle(); }), item('Change ride', '1-4', () => { close(); if (picker) picker.show(); }), item('Chai Sutta', 'B', () => { close(); if (chai) chai.go(); })];
+  const playing = [item('Resume', 'Esc', () => close()), item('Map', 'T', () => { close(); if (bigmap) bigmap.toggle(); }), item('Change ride', '1-4', () => { close(); if (picker) picker.show(); })];
   const pages = [item('Settings', '', () => show('settings'), 'settings'), item('Controls', '', () => show('controls'), 'controls')];
   const quit = item('Quit to the start', '', () => { location.href = location.pathname; }), back = item('Back', 'Esc', () => close());
   const nav = h('nav', { class: 'mnav' }, title, where, back, ...playing, h('hr'), ...pages, h('hr'), quit);

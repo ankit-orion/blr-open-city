@@ -15,7 +15,7 @@ html,body{margin:0;height:100%;background:#0b0d10;overflow:hidden;font:500 15px/
 #keys.quiet{opacity:0}
 #keys b{display:inline-block;min-width:18px;padding:1px 6px;margin:0 3px 0 9px;border-radius:5px;background:#ffffff26;text-align:center;font-weight:700}
 #cover{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:flex-start;background:linear-gradient(0deg,#000d,#0006 45%,#0000 80%);transition:opacity .8s}
-#cover.gone{opacity:0;pointer-events:none}
+#cover.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .8s,visibility 0s .8s}
 #coverBox{padding:0 0 56px 56px;max-width:560px;text-shadow:0 1px 3px #000a,0 2px 22px #000c}
 #cover h1{font-size:52px;line-height:1.02;margin:0 0 10px;letter-spacing:-.025em}
 #coverSub{margin:0 0 26px;font-size:17px;opacity:.9}
@@ -158,21 +158,12 @@ body:not(.onfoot) #gunBtn{display:none}
 #stars.losing svg.on{animation:starblink .7s steps(2,jump-none) infinite}@keyframes starblink{from{fill:#fff}to{fill:#0006}}
 .touch #stars{right:auto;left:calc(15px + env(safe-area-inset-left));top:calc(112px + env(safe-area-inset-top));gap:2px}.touch #stars svg{width:21px;height:21px}
 .touch #life{right:auto;left:calc(16px + env(safe-area-inset-left));top:calc(142px + env(safe-area-inset-top))}
-#chaiBtn{position:absolute;right:30px;bottom:172px;pointer-events:auto;font-weight:600;font-size:13px;line-height:1;font-family:inherit;color:#fff;background:#0006;border:1px solid #fff5;border-radius:8px;padding:8px 12px;cursor:pointer}
-#chaiBtn:hover{background:#0009}#chaiBtn.on{background:#fff;color:#111}
-#chaiPop{position:absolute;left:50%;top:104px;transform:translate(-50%,-14px);opacity:0;transition:opacity .28s,transform .28s;pointer-events:auto;background:#0d0f12e6;color:#fff;border-radius:10px;padding:16px 18px;text-align:center;box-sizing:border-box;width:min(370px,calc(100vw - 32px))}
-#chaiPop.on{opacity:1;transform:translate(-50%,0)}#chaiPop[hidden],#chaiNote[hidden]{display:none}#chaiPop p{margin:0 0 12px;font-size:16px;line-height:1.35}
-#chaiPop button{font:600 14px/1 inherit;font-family:inherit;border-radius:8px;padding:10px 14px;cursor:pointer;border:1px solid #fff5;background:none;color:#fff;margin:0 4px}#chaiPop #chaiYes{background:#fff;color:#111;border-color:#fff}
-#chaiNote{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);font-size:15px;color:#fff;text-shadow:0 1px 4px #000c;white-space:nowrap}
-.touch #chaiBtn{right:calc(14px + env(safe-area-inset-right));top:calc(234px + env(safe-area-inset-top));bottom:auto;padding:11px 13px;-webkit-tap-highlight-color:transparent}
-.touch #chaiPop{top:calc(290px + env(safe-area-inset-top));z-index:6}.touch #chaiNote{bottom:calc(214px + env(safe-area-inset-bottom))}.smoking #placeCard,.smoking #help{visibility:hidden}
-@media (max-height:480px){.touch #chaiPop{top:calc(60px + env(safe-area-inset-top))}.touch #chaiNote{bottom:calc(20px + env(safe-area-inset-bottom))}.touch #chaiBtn{right:calc(118px + env(safe-area-inset-right));top:calc(98px + env(safe-area-inset-top))}}
 #pad #upBtn,#pad #downBtn{display:none;width:82px;height:54px;border-radius:12px;font-size:16px}.inheli #pad #upBtn,.inheli #pad #downBtn{display:block}.inheli #hornBtn{display:none}
 #upBtn{left:calc(14px + env(safe-area-inset-left));bottom:calc(172px + env(safe-area-inset-bottom))}#downBtn{left:calc(14px + env(safe-area-inset-left));bottom:calc(110px + env(safe-area-inset-bottom))}
 .touch .inheli #placeCard{visibility:hidden}
 @media (max-height:520px) and (orientation:landscape){#pad #upBtn,#pad #downBtn{height:46px}#upBtn{bottom:calc(148px + env(safe-area-inset-bottom))}#downBtn{bottom:calc(96px + env(safe-area-inset-bottom))}}
 /* changing the ride during play */
-#rideBtn{position:absolute;right:30px;bottom:212px;pointer-events:auto;font-weight:600;font-size:13px;line-height:1;font-family:inherit;color:#fff;background:#0006;border:1px solid #fff5;border-radius:8px;padding:8px 12px;cursor:pointer;backdrop-filter:blur(6px)}
+#rideBtn{position:absolute;right:30px;bottom:172px;pointer-events:auto;font-weight:600;font-size:13px;line-height:1;font-family:inherit;color:#fff;background:#0006;border:1px solid #fff5;border-radius:8px;padding:8px 12px;cursor:pointer;backdrop-filter:blur(6px)}
 #rideBtn:hover{background:#0009}
 #rides{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);width:max-content;max-width:min(860px,calc(100vw - 32px));box-sizing:border-box;pointer-events:auto;z-index:7;color:#fff;background:#0b0d10ee;border-radius:12px;padding:10px 12px 12px}
 #rides[hidden]{display:none}
@@ -187,24 +178,23 @@ body:not(.onfoot) #gunBtn{display:none}
 #rides .row button[aria-pressed="true"]{border-color:#fff;background:#ffffff24}
 #rides img{display:block;width:100%;height:84px;object-fit:contain}
 #rides .nm,#rides .tp{display:block}#rides .nm{font-size:14px;font-weight:700}#rides .tp{font-size:12px;opacity:.75}
-.touch #rideBtn{right:calc(14px + env(safe-area-inset-right));top:calc(280px + env(safe-area-inset-top));bottom:auto;padding:11px 13px;-webkit-tap-highlight-color:transparent}
+.touch #rideBtn{right:calc(14px + env(safe-area-inset-right));top:calc(234px + env(safe-area-inset-top));bottom:auto;padding:11px 13px;-webkit-tap-highlight-color:transparent}
 .touch #rides{bottom:calc(14px + env(safe-area-inset-bottom))}
 @media (max-width:700px){#rides .row button{flex-basis:124px}#rides img{height:66px}#rides .tabs button{padding:8px 7px;font-size:13px}}
-@media (max-height:520px){.touch #rideBtn{right:calc(118px + env(safe-area-inset-right));top:calc(142px + env(safe-area-inset-top))}#rides img{height:64px}}
+@media (max-height:520px){.touch #rideBtn{right:calc(118px + env(safe-area-inset-right));top:calc(98px + env(safe-area-inset-top))}#rides img{height:64px}}
 #hud:has(#rides:not([hidden])) :is(#keys,#placeCard,#pad){visibility:hidden}
 /* how much is drawn: on the opening screen beside Ride, and above the other buttons during the ride (a computer only: a phone has it at the start) */
-#menuBtn{position:absolute;right:30px;bottom:252px;pointer-events:auto;font-weight:600;font-size:13px;line-height:1;font-family:inherit;color:#fff;background:#0006;border:1px solid #fff5;border-radius:8px;padding:8px 12px;cursor:pointer;backdrop-filter:blur(6px)}
-#menuBtn:hover{background:#0009}.touch #menuBtn{right:calc(14px + env(safe-area-inset-right));top:calc(326px + env(safe-area-inset-top));bottom:auto;padding:11px 13px;-webkit-tap-highlight-color:transparent}
-@media (max-height:520px){.touch #menuBtn{right:calc(204px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top))}}
+#menuBtn{position:absolute;right:30px;bottom:212px;pointer-events:auto;font-weight:600;font-size:13px;line-height:1;font-family:inherit;color:#fff;background:#0006;border:1px solid #fff5;border-radius:8px;padding:8px 12px;cursor:pointer;backdrop-filter:blur(6px)}
+#menuBtn:hover{background:#0009}.touch #menuBtn{right:calc(14px + env(safe-area-inset-right));top:calc(280px + env(safe-area-inset-top));bottom:auto;padding:11px 13px;-webkit-tap-highlight-color:transparent}
+@media (max-height:520px){.touch #menuBtn{right:calc(118px + env(safe-area-inset-right));top:calc(142px + env(safe-area-inset-top))}}
 #setCover{pointer-events:auto;margin-left:10px;font:600 14px/1 inherit;font-family:inherit;color:#fff;background:#0006;border:1px solid #fff5;border-radius:999px;padding:13px 20px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #setCover:hover{background:#0009}
 /* the buttons of the ride, as one set: what each does on the left, its key on the right */
-:is(#viewBtn,#mapBtn,#chaiBtn,#rideBtn,#menuBtn){display:flex;align-items:center;justify-content:space-between;gap:14px;min-width:142px;box-sizing:border-box;text-align:left;letter-spacing:.01em;background:#0b0d109e;border-color:#ffffff2e;border-radius:9px;padding:7px 8px 7px 12px;text-shadow:none}
-:is(#viewBtn,#mapBtn,#chaiBtn,#rideBtn,#menuBtn)[hidden]{display:none}
-:is(#viewBtn,#mapBtn,#chaiBtn,#rideBtn,#menuBtn)::after{content:attr(data-k);font:600 10.5px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:4px 6px;border-radius:5px;background:#ffffff1f;border:1px solid #ffffff2a;color:#fffc}
-:is(#viewBtn,#mapBtn,#chaiBtn,#rideBtn,#menuBtn):hover{background:#0b0d10d9;border-color:#fff8}
-#chaiBtn.on{background:#fff;color:#111}#chaiBtn.on::after{background:#0002;border-color:#0003;color:#111}
-.touch :is(#viewBtn,#mapBtn,#chaiBtn,#rideBtn,#menuBtn){min-width:0;padding:11px 13px}.touch :is(#viewBtn,#mapBtn,#chaiBtn,#rideBtn,#menuBtn)::after{display:none}
+:is(#viewBtn,#mapBtn,#rideBtn,#menuBtn){display:flex;align-items:center;justify-content:space-between;gap:14px;min-width:142px;box-sizing:border-box;text-align:left;letter-spacing:.01em;background:#0b0d109e;border-color:#ffffff2e;border-radius:9px;padding:7px 8px 7px 12px;text-shadow:none}
+:is(#viewBtn,#mapBtn,#rideBtn,#menuBtn)[hidden]{display:none}
+:is(#viewBtn,#mapBtn,#rideBtn,#menuBtn)::after{content:attr(data-k);font:600 10.5px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:4px 6px;border-radius:5px;background:#ffffff1f;border:1px solid #ffffff2a;color:#fffc}
+:is(#viewBtn,#mapBtn,#rideBtn,#menuBtn):hover{background:#0b0d10d9;border-color:#fff8}
+.touch :is(#viewBtn,#mapBtn,#rideBtn,#menuBtn){min-width:0;padding:11px 13px}.touch :is(#viewBtn,#mapBtn,#rideBtn,#menuBtn)::after{display:none}
 .nohints #keys{display:none}
 #ammo{right:30px;bottom:24px;font-size:24px;letter-spacing:-.01em;padding:8px 14px;border-radius:10px;background:#0b0d1099;border:1px solid #ffffff2e;text-shadow:none}
 /* ---------- the game menu: Esc ---------- */
