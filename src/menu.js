@@ -54,7 +54,7 @@ export function makeMenu({ state, bike, guns, audio, quality, bigmap, picker, ch
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && guns && guns.out && can() && !open && document.hasFocus()) openMenu(); });
   box.addEventListener('pointerdown', (e) => { if (e.target === box) close(); });
   const mb = document.getElementById('menuBtn'); if (mb) mb.addEventListener('click', () => { mb.blur(); if (can()) openMenu(); });
-  const cb = document.getElementById('setCover'); if (cb) cb.addEventListener('click', () => { cb.blur(); const cv = document.getElementById('cover'); if (cv && !cv.classList.contains('gone')) openMenu('settings', true); });
+  for (const [id, page] of [['setCover', 'settings'], ['keysCover', 'controls']]) { const cb = document.getElementById(id); if (cb) cb.addEventListener('click', () => { cb.blur(); const cv = document.getElementById('cover'); if (cv && !cv.classList.contains('gone')) openMenu(page, true); }); }
   // ---- what the settings do
   const hud = document.getElementById('hud'), hints = () => { if (hud) hud.classList.toggle('nohints', !SET.hints); }; hints(); onOpt((k) => { if (k === 'hints') hints(); });
   return { get open() { return open; }, show: openMenu, close, DEFAULTS };

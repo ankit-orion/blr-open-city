@@ -80,7 +80,7 @@ async function boot() {
   const more = await import('./world2.js');
   await more.extend({ scene, camera, renderer, state, city, index, roads, ground, mats: { gm, wallMat, roofMat }, say, tick, sun, sunDir, Q, canvas });
   say('Almost ready…'); await tick(); if (Q.get('warm') !== '0') await warm({ renderer, scene, camera, post, light: PHONE });
-  say('Ride'); go.disabled = false; state.ready = true; window.__ride.bootMs = Math.round(performance.now() - t0);
+  say('Play'); go.disabled = false; state.ready = true; window.__ride.bootMs = Math.round(performance.now() - t0);
 }
 
 // plain fly-about camera for looking at the city while it is being built (?fly)

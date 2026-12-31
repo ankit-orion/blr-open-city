@@ -159,3 +159,24 @@ export function ridePictures(things, env, w = 480, h = 300) {
   if (r) { r.dispose(); try { r.forceContextLoss(); } catch (e) { /* already gone */ } }
   return out;
 }
+
+/* The big picture of the first screen: the chosen ride from low in front, dark, with a red light behind it.
+   Drawn once into the given 2D canvas by a renderer of its own, which is then let go. */
+export function heroPicture(t, env, canvas) {
+  let r = null; const w = canvas.width, h = canvas.height, o = t && t.object; if (!o) return false; let ok = false;
+  const parent = o.parent, vis = o.visible, px = o.position.clone(), rot = o.rotation.clone(), hold = new THREE.Group();
+  try {
+    r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); r.setSize(w, h, false); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.05; r.setClearColor(0x000000, 0);
+    const scene = new THREE.Scene(); scene.environment = env || null; scene.environmentIntensity = 0.3;
+    const key = new THREE.DirectionalLight(0xdfe8ff, 1.7); key.position.set(3.5, 5, -5); const rimA = new THREE.DirectionalLight(0xff2436, 14); rimA.position.set(-6, 2.2, 3.5); const rimB = new THREE.DirectionalLight(0xff2436, 9); rimB.position.set(6, 4, 5);
+    scene.add(key, rimA, rimB, new THREE.HemisphereLight(0x8fa4c8, 0x1a0508, env ? 0.35 : 1.2), hold);
+    hold.add(o); o.visible = true; o.position.set(0, 0, 0); o.rotation.set(0, 0, 0);
+    const fov = 30, cam = new THREE.PerspectiveCamera(fov, w / h, 0.1, 200), tall = t.h > t.size * 0.8;
+    const half = Math.max(t.h * 0.54, (t.size * (tall ? 0.46 : 0.36) + (t.w || 0.6) * 0.46) / (w / h)), d = half / Math.tan(fov * Math.PI / 360) * 0.94;
+    cam.position.set(d * (tall ? 0.5 : 0.42), t.h * 0.3, -d * 0.9); cam.lookAt(0, half * 0.84, 0); /* stood on the bottom edge of the picture */ cam.updateMatrixWorld(); r.render(scene, cam);
+    const g = canvas.getContext('2d'); g.clearRect(0, 0, w, h); g.drawImage(r.domElement, 0, 0); ok = true;
+  } catch (e) { console.warn('hero picture not made (' + e.message + ')'); }
+  hold.remove(o); o.visible = vis; o.position.copy(px); o.rotation.copy(rot); if (parent) parent.add(o);
+  if (r) { r.dispose(); try { r.forceContextLoss(); } catch (e) { /* already gone */ } }
+  return ok;
+}
