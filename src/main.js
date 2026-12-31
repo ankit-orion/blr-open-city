@@ -28,13 +28,13 @@ canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (doc
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.08, 6000);
 const HAZE = new THREE.Color(0xb9c6d2);
-scene.fog = new THREE.FogExp2(HAZE, 0.0012);
+scene.fog = new THREE.FogExp2(HAZE, 0.0005);
 scene.background = HAZE;
 
 // map chunks that are switched off do not need their transforms walked every frame (there are thousands of them)
 const baseUMW = THREE.Object3D.prototype.updateMatrixWorld; function skipHidden(force) { if (this.visible) baseUMW.call(this, force); }
 // a pale veil over the sky photo: Bengaluru's sky is milky near the horizon, not deep blue
-const skyHaze = new THREE.Mesh(new THREE.SphereGeometry(5200, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, uniforms: { uCol: { value: new THREE.Color(0xdde6ee) }, uA: { value: new THREE.Vector2(0.72, 0.16) } },
+const skyHaze = new THREE.Mesh(new THREE.SphereGeometry(5200, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, uniforms: { uCol: { value: new THREE.Color(0xdde6ee) }, uA: { value: new THREE.Vector2(0.42, 0.03) } },
   vertexShader: 'varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: 'varying vec3 vDir; uniform vec3 uCol; uniform vec2 uA; void main() { float h = clamp(vDir.y, 0.0, 1.0); float a = mix(uA.x, uA.y, smoothstep(0.0, 0.55, h)); gl_FragColor = vec4(uCol * 1.3, a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
 skyHaze.frustumCulled = false; skyHaze.renderOrder = -10; scene.add(skyHaze);
@@ -119,7 +119,7 @@ function tickOnce(dt) {
     camera.position.set(fly.x, fly.y, fly.z); camera.rotation.set(fly.pitch, -fly.yaw, 0, 'YXZ');
   }
   skyHaze.position.copy(camera.position); if (state.farPlane) { state.farPlane.position.x = camera.position.x; state.farPlane.position.z = camera.position.z; }
-  { const hy = Math.min(1, Math.max(0, (camera.position.y - 15) / 250)); const f0 = state.fog0 ?? 0.0007; scene.fog.density = f0 + (Math.min(f0, 0.00034) - f0) * hy; }
+  { const hy = Math.min(1, Math.max(0, (camera.position.y - 15) / 250)); const f0 = state.fog0 ?? 0.00026; scene.fog.density = f0 + (Math.min(f0, 0.0002) - f0) * hy; /* clear air: the far city stays sharp, only the horizon pales */ }
   // shadow box follows the eye
   const c = camera.position; shadows.update(camera, dt);
   // show only chunks near enough to matter

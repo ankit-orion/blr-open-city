@@ -4,9 +4,9 @@ import { PHONE } from './device.js';
 // shadow pictures, a shorter reach for railings, window bars and leaves. The game picks one by itself (what graphics card it finds, and then
 // how it really runs); the Graphics button sets one by hand, and that choice is kept.
 const LEVELS = {
-  high: { far: 1, dpr: 1.5, samples: 4, ao: 1, shafts: 0.24, still: 4096, move: 3072, view: 1, parts: 1, people: 115, haze: 0.0013, trees: {} },
-  medium: { far: 0.75, dpr: 1.25, samples: 4, ao: 1, shafts: 0.24, still: 2048, move: 2048, view: 0.85, parts: 0.75, people: 95, haze: 0.0014, trees: { r0: 26, r1: 86, max0: 6, tri0: 130000, tri1: 190000, maxShadowOnly: 24 } },
-  low: { far: 0.5, dpr: 1, samples: 2, ao: 0, shafts: 0, still: 2048, move: 1024, view: 0.65, parts: 0.5, people: 70, haze: 0.0018, trees: { r0: 16, r1: 58, max0: 3, tri0: 60000, tri1: 100000, shadowNear: 26, maxShadowOnly: 12 } },
+  high: { far: 1, dpr: 1.5, samples: 4, ao: 1, shafts: 0.14, still: 4096, move: 3072, view: 1, parts: 1, people: 115, haze: 0.00045, trees: {} },
+  medium: { far: 0.75, dpr: 1.25, samples: 4, ao: 1, shafts: 0.14, still: 2048, move: 2048, view: 0.85, parts: 0.75, people: 95, haze: 0.0007, trees: { r0: 26, r1: 86, max0: 6, tri0: 130000, tri1: 190000, maxShadowOnly: 24 } },
+  low: { far: 0.5, dpr: 1, samples: 2, ao: 0, shafts: 0, still: 2048, move: 1024, view: 0.65, parts: 0.5, people: 70, haze: 0.0013, trees: { r0: 16, r1: 58, max0: 3, tri0: 60000, tri1: 100000, shadowNear: 26, maxShadowOnly: 12 } },
 };
 export const NAMES = ['low', 'medium', 'high'];
 // what is in force now; read every frame by the pieces it concerns
