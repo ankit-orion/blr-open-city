@@ -2780,6 +2780,15 @@ export function setVehicleEnvironment(tex) { envTex = tex; for (const m of shiny
 export function createVehicleMaterials({ glow = 0.25, plateTexture = null } = {}) {
   const paint = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.5, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.35 }); // metallic paint under a hard clear coat: the sky and the street show in it
   const trim = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.56, metalness: 0.15 });
+  // Road dust: the lowest half metre of the body is dulled and browned, in patches, and the gloss above is a little uneven, as on a car that is driven
+  const uDust = { value: 1 }, dusty = (m, key, phys, amt) => { m.userData.dust = uDust; m.onBeforeCompile = (sh) => { sh.uniforms.uDust = uDust;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDustP;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvDustP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDustP;\nuniform float uDust;\nfloat dustK = 0.0, dustN = 0.5;\nfloat dHash( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }\nfloat dNoise( vec3 x ) { vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( mix( dHash( i ), dHash( i + vec3( 1, 0, 0 ) ), f.x ), mix( dHash( i + vec3( 0, 1, 0 ) ), dHash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( dHash( i + vec3( 0, 0, 1 ) ), dHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( dHash( i + vec3( 0, 1, 1 ) ), dHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n\tdustN = dNoise( vDustP * 6.0 ) * 0.6 + dNoise( vDustP * 21.0 ) * 0.4;\n\tdustK = uDust * smoothstep( 0.62, 0.14, vDustP.y + ( dustN - 0.5 ) * 0.22 ) * ( 0.6 + 0.4 * dustN );\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.33, 0.28, 0.22 ), dustK * ' + amt.toFixed(2) + ' );')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( roughnessFactor + ( dustN - 0.5 ) * 0.04 * uDust, 0.9, dustK * 0.7 );');
+    if (phys) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\t#ifdef USE_CLEARCOAT\n\tmaterial.clearcoat *= 1.0 - dustK * 0.8;\n\t#endif'); };
+    m.customProgramCacheKey = () => key; };
+  dusty(paint, 'vehiclePaintDust', true, 0.42); dusty(trim, 'vehicleTrimDust', false, 0.26);
   // Tinted glass you can see through. The reflection is added on top at full strength
   // (the premultiply step is removed), the cabin behind is dimmed by `opacity`.
   const glass = new THREE.MeshPhysicalMaterial({ color: 0x06090b, roughness: 0.03, metalness: 0, ior: 1.9, envMapIntensity: 1.3, transparent: true, opacity: 0.62, premultipliedAlpha: true, depthWrite: false });

@@ -112,7 +112,7 @@ export function makeMotor(ride) {
   // the body sits on its springs (it rolls and pitches a little about a point near axle height); the wheels stay on the road
   let clearWas = false; const paints = [], bodyG = new THREE.Group(); turn.add(bodyG); const dents = [], uDent = { value: Array.from({ length: OWN }, () => new THREE.Vector4()), open: { value: 0 } };
   // the car's body can be dented (its wheels, drawn with the same materials, cannot: the body has a set of its own)
-  if (ride.car) { const B = {}; for (const k of PARTS) if (M[k]) { B[k] = (k === 'paint' ? paint : M[k]).clone(); if (k !== 'paint') { B[k].onBeforeCompile = M[k].onBeforeCompile; B[k].customProgramCacheKey = M[k].customProgramCacheKey; B[k].userData = M[k].userData; } patchDents(B[k], k, uDent); } paints.push(B.paint); bodyG.add(partGroup(P.body, B.paint, B)); }
+  if (ride.car) { const B = {}; for (const k of PARTS) if (M[k]) { B[k] = (k === 'paint' ? paint : M[k]).clone(); /* a copy loses its shader changes: give them back (the paint's road dust too) */ B[k].onBeforeCompile = M[k].onBeforeCompile; B[k].customProgramCacheKey = M[k].customProgramCacheKey; B[k].userData = M[k].userData; patchDents(B[k], k, uDent); } paints.push(B.paint); bodyG.add(partGroup(P.body, B.paint, B)); }
   else bodyG.add(partGroup(P.body, paint, M));
   // a motorcycle's fork, bars, lamp and front mudguard turn together about the steering head, and carry the front wheel
   let fork = null;
