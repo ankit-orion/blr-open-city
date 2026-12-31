@@ -5,12 +5,13 @@ import { makeSolid } from './physics.js';
 // The police. What the player does wrong adds up (crime()), and the more of it there is the more stars he has and the more of them come: jeeps
 // that find their way through the streets, run him down or box him in, and two officers in each who get out, run after him and take him in.
 // From three stars they shoot. Out of their sight for long enough, the stars go one by one.
-const NEED = [1, 3.5, 8, 15, 26], WEIGHT = { shot: 0.3, hit: 1, kill: 2.1, theft: 0.8, ram: 0.3, blast: 3, copkill: 4, copram: 0.9, damage: 0.2 };
+// One knock, one bump or one shot in the air is not yet a matter for the police: the first star takes about two killings, or a run of smaller things close together.
+const NEED = [2.5, 6.5, 12, 20, 30], WEIGHT = { shot: 0.25, hit: 0.5, kill: 1.6, theft: 0.6, ram: 0.15, blast: 3, copkill: 4, copram: 0.9, damage: 0.08 };
 const CARS = [0, 1, 2, 3, 4, 5], GUN = { rate: 1.02, vol: 0.55 };
 export function makePolice({ scene, W, small }) {
   const { roads, bike } = W, T = W.traffic, solid = makeSolid(W), B = new THREE.Vector3(), Hd = new THREE.Vector3(); let heat = 0, stars = 0, unseen = 0, spawnT = 0, sd = 77, shotT = 0, seenNow = false, stolenT = 0; const rnd = () => hash(sd++ * 1.37), units = [], loose = [];
   const api = { units, events: [], get stars() { return stars; }, get heat() { return heat; }, get losing() { return stars > 0 && unseen > 3; }, off: false };
-  api.crime = (what, x = bike.x, z = bike.z) => { if (api.off || !bike.enabled || (W.life && W.life.dead)) return; if (what === 'shot') { if (shotT > 0) return; shotT = 1.5; } heat = Math.min(34, heat + (WEIGHT[what] || 0.2)); unseen = -14; /* time for the first of them to come */ let n = 0; while (n < 5 && heat >= NEED[n]) n++; if (n > stars) { if (!stars) spawnT = 1.6; stars = n; api.events.push({ t: 'stars', n }); } };
+  api.crime = (what, x = bike.x, z = bike.z) => { if (api.off || !bike.enabled || (W.life && W.life.dead)) return; if (what === 'shot') { if (shotT > 0) return; shotT = 1.5; } heat = Math.min(38, heat + (WEIGHT[what] || 0.2)); unseen = -20; /* time for the first of them to come */ let n = 0; while (n < 5 && heat >= NEED[n]) n++; if (n > stars) { if (!stars) spawnT = 7; /* someone has to call it in first */ stars = n; api.events.push({ t: 'stars', n }); } };
   // how long out of sight before a star goes
   const HIDE = [0, 9, 13, 17, 21, 25];
   api.clear = () => { heat = 0; stars = 0; unseen = 0; for (const u of units.splice(0)) { T.forget(u.o); for (const w of u.crew) if (W.people.guests.includes(w)) W.people.guests.splice(W.people.guests.indexOf(w), 1); } loose.length = 0; for (const l of lamps) l.visible = false; };
@@ -88,7 +89,7 @@ export function makePolice({ scene, W, small }) {
   // ---------- each frame ----------
   api.debug = { route, spawn, solid, count: () => T.edges.length };
   api.update = (dt, cam) => { shotT = Math.max(0, shotT - dt); nG = 0; nC = 0; seenNow = false; const guests = W.people.guests; if (!guests) return; const live = stars > 0;
-    if (live && !W.life.dead && units.length < Math.min(CARS[stars], small ? 3 : 5)) { spawnT -= dt; if (spawnT <= 0) spawnT = spawn() ? 3.2 : 0.5; }
+    if (live && !W.life.dead && units.length < Math.min(CARS[stars], small ? 3 : 5)) { spawnT -= dt; if (spawnT <= 0) spawnT = spawn() ? 5.5 : 0.5; }
     let near = false; for (const u of units.slice()) { const o = u.o; if (o.fire || o.body || o.burnt || !T.leftHere.includes(o)) { if (o.fire && !u.fled) { u.fled = true; for (let i = 0; i < 2; i++) if (u.inn[i]) { u.inn[i] = false; const w = u.crew[i], s = Math.sin(o.a), c = Math.cos(o.a), sg = i ? 1 : -1; w.x = o.x + c * sg * 1.6; w.z = o.z - s * sg * 1.6; w.h = o.a + sg; w.yy = o.y || 0; w.hit = null; guests.push(w); o.out = o.out || {}; o.out[o.who * 64 + i] = 1; } } away(u); continue; }
       if (o.push) { u.v *= Math.exp(-2.5 * dt); u.hold = 0.25; o.v = 0; } if (u.hold > 0) { u.hold -= dt; }
       if (o.deadS && o.deadS[o.who * 64] && u.inn[0]) { if (!u.told) { u.told = true; api.crime('copkill', o.x, o.z); } o.halt = true; } if (o.halt && u.inn[0]) { u.v = damp(u.v, 0, 1.2, dt); const nx = o.x + Math.sin(o.a) * u.v * dt, nz = o.z + Math.cos(o.a) * u.v * dt; if (Math.abs(u.v) > 0.1 && !solid.hit(nx, nz, 1)) T.shift(o, nx, nz); if (Math.abs(u.v) < 1 && u.inn[1]) { u.inn[1] = false; const w = u.crew[1]; w.x = o.x + Math.cos(o.a) * 1.5; w.z = o.z - Math.sin(o.a) * 1.5; w.h = o.a; w.yy = o.y || 0; w.hit = null; guests.push(w); o.out = o.out || {}; o.out[o.who * 64 + 1] = 1; } } else { const sub = dt > 0.022 ? 2 : 1; for (let k = 0; k < sub; k++) drive(u, dt / sub, live); }
@@ -96,7 +97,7 @@ export function makePolice({ scene, W, small }) {
       const d = Math.hypot(o.x - bike.x, o.z - bike.z); if (d > (live ? 168 : 105) || (u.fails > 3 && d > 60)) { for (const w of u.crew) { const g = guests.indexOf(w); if (g >= 0) guests.splice(g, 1); } units.splice(units.indexOf(u), 1); T.forget(o); } }
     for (let i = loose.length - 1; i >= 0; i--) { const l = loose[i]; officer(l.w, dt, null); const d = Math.hypot(l.w.x - bike.x, l.w.z - bike.z); if (d > 95) { const g = guests.indexOf(l.w); if (g >= 0) guests.splice(g, 1); loose.splice(i, 1); } }
     if (!units.some((u) => !u.inn[0] || !u.inn[1]) && !loose.length) grab = 0; else grab = Math.max(0, grab - dt * 0.35);
-    if (live && !W.life.dead) { if (near || seenNow) unseen = 0; else unseen += dt; if (unseen > HIDE[stars]) { stars--; heat = stars ? NEED[stars - 1] : 0; unseen = stars ? HIDE[stars] - 6 : 0; if (!stars) api.events.push({ t: 'lost' }); } } heat = Math.max(stars ? NEED[stars - 1] : 0, heat - dt * 0.02);
+    if (live && !W.life.dead) { if (near || seenNow) unseen = 0; else unseen += dt; if (unseen > HIDE[stars]) { stars--; heat = stars ? NEED[stars - 1] : 0; unseen = stars ? HIDE[stars] - 6 : 0; if (!stars) api.events.push({ t: 'lost' }); } } heat = Math.max(stars ? NEED[stars - 1] : 0, heat - dt * (stars ? 0.02 : 0.06)); /* with no stars, small things are soon forgotten */
     for (const w of guests) if (w.cop) cap(w); if (T.sitting) for (const u of units) { if (Math.hypot(u.o.x - bike.x, u.o.z - bike.z) > 60 || u.o.body) continue; for (const q of T.sitting(u.o)) { const av = u.crew[0].av, cl = av.clips[q.pose]; if (cl && !(u.o.deadS && u.o.deadS[q.seed])) cap({ av, scale: 1, h: u.o.a, x: q.x, yy: q.y + q.sy, z: q.z, clip: cl, t: 0 }); } } caps.count = nC; if (nC) caps.instanceMatrix.needsUpdate = true;
     guns.count = nG; if (nG) guns.instanceMatrix.needsUpdate = true;
     // the lamps
