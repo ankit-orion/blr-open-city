@@ -14,7 +14,7 @@ const CLASS = [ // how each kind of road is drawn: colour, width in metres, leas
 ];
 
 import { makeMapSearch } from './mapsearch.js';
-import { kindLabel } from './placecard.js';
+import { kindLabel } from './kinds.js';
 export function makeBigMap({ roads, city, bike, tiles = null, areaAt = null, onJump, onToggle, onPlace = null }) {
   const el = document.getElementById('bigmap'); if (!el) return null;
   const cv = el.querySelector('canvas'), g = cv.getContext('2d'), tip = el.querySelector('.tip'), note = el.querySelector('.note');

@@ -141,7 +141,7 @@ export async function extend(ctx) {
   if (bigmap) { const openMap = () => { if (state.mode === 'ride' && !bike.sink) bigmap.toggle(); }; map.addEventListener('click', openMap); const mb = $('mapBtn'); if (mb) mb.addEventListener('click', () => { openMap(); mb.blur(); }); addEventListener('keydown', (e) => { if (e.code === 'KeyT' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) openMap(); }); }
   if (Q.has('ride')) setTimeout(() => { if (bike.ride.heli && !Q.has('ground')) bike.hover(); else bike.findRoom(); state.mode = 'ride'; cover.classList.add('gone'); bike.group.visible = true; bike.enabled = true; hud.hidden = false; }, 0);
 
-  // the card for the real place being passed (name, what it is, website): see placecard.js
+  // (the card for the place being passed was taken out)
   const MZ = 110574, MX = 111320 * Math.cos((index.meta.lat0 * Math.PI) / 180), nearBuf = [];
   const pcard = null; /* the card with a place's address and link is gone: the street name stays, top left */
   // hurt, and what comes after it

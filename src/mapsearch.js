@@ -2,7 +2,7 @@
 // street of the whole city; it is fetched the first time the map is opened. This module finds things by name, hands the map the
 // places inside the part of the city it is showing, and puts the search box on the map.
 // All names come from the map data and are only ever set as text.
-import { kindLabel } from './placecard.js';
+import { kindLabel } from './kinds.js';
 
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’'`.]/g, '').replace(/[^a-z0-9\u0c80-\u0cff]+/g, ' ').trim();
 // which kinds of place are worth a name on the map from far out (the rest only close in)
