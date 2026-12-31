@@ -261,3 +261,59 @@ body:not(.onfoot) #gunBtn{display:none}
 @media (max-width:1000px){.lbar{grid-template-columns:auto minmax(0,1fr);gap:16px}.lstats{display:none}.lgo{align-items:flex-start}.ltag{font-size:12.5px}}
 @media (max-width:620px){#cover.land{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}.lbrand i,#keysCover,#cover.land #madeby i{display:none}#cover.land h1.ltitle{top:24%;font-size:clamp(34px,12vw,110px)}#heroPic{max-width:112%;margin-bottom:52px}.lhint{display:none}.ltag{white-space:normal;text-align:center;width:100%;font-size:13px}.lbar{grid-template-columns:1fr;gap:14px}.lgo{align-items:stretch;order:2}#cover.land #go{width:100%;min-width:0}.lgar{justify-self:stretch}.land #pick{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.land #pick .pic{height:40px}.land #pick .nm{font-size:11.5px}.land #pick .tp{font-size:9.5px}.land #credit{white-space:normal;font-size:9.5px}}
 @media (orientation:landscape) and (max-height:520px){#cover.land{padding-top:max(8px,env(safe-area-inset-top));padding-bottom:max(6px,env(safe-area-inset-bottom))}.lbrand svg{width:24px;height:24px}.lbrand b{font-size:14px}.lnav button,#cover.land #setCover{padding:8px 10px;font-size:13px}#cover.land h1.ltitle{top:34%;font-size:clamp(44px,24vh,120px)}.ltag{display:none}#heroPic{max-height:100%;margin-bottom:0}.lbar{margin-top:4px;gap:14px}.lgar h2{display:none}#cover.land #go{font-size:15px;padding:13px 34px;min-width:0}.lhint{display:none}.land #pick{grid-template-columns:repeat(4,minmax(0,96px));gap:6px}.land #pick .pic{height:34px}.land #pick button{padding:4px 7px 6px}.land #pick .tp{display:none}.lfoot{margin-top:5px}.land #credit{font-size:9px}}
+
+/* ---------- one flat skin for everything on screen during play: square corners, a narrow face, one yellow ---------- */
+#hud,#rides{--ac:#f2a900;font-family:"Avenir Next Condensed","Bahnschrift","Roboto Condensed","Arial Narrow","Noto Sans Kannada","Kannada Sangam MN",sans-serif;font-stretch:75%}
+#streetKn{font-family:"Noto Sans Kannada","Kannada Sangam MN",sans-serif;font-size:15px;opacity:.8}
+#area{font-size:12px;letter-spacing:.2em;opacity:.72}
+#street{font-size:25px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;margin-top:1px}
+#map{border-radius:0;background:#0d1014d9;box-shadow:0 0 0 1px #ffffff66,0 2px 14px #0008}
+#compass{position:absolute;left:50%;top:16px;transform:translateX(-50%);width:min(460px,38vw);height:34px;overflow:hidden;-webkit-mask:linear-gradient(90deg,#0000,#000 22%,#000 78%,#0000);mask:linear-gradient(90deg,#0000,#000 22%,#000 78%,#0000)}
+#compass .tape{position:absolute;left:50%;top:0;display:flex;will-change:transform}
+#compass .tape span{flex:0 0 46px;box-sizing:border-box;text-align:center;font-size:11px;font-weight:600;opacity:.72;padding-top:9px;background:linear-gradient(#fff,#fff) 50% 0/1px 5px no-repeat}
+#compass .tape span.c{font-size:14px;font-weight:700;opacity:1;padding-top:8px;background-size:2px 7px}
+#compass i{position:absolute;left:50%;bottom:0;width:0;height:0;margin-left:-5px;border:5px solid #0000;border-bottom:6px solid var(--ac);border-top:0}
+#compass b{display:none}
+:is(#viewBtn,#mapBtn,#rideBtn,#menuBtn){border:0;border-left:2px solid #ffffff4d;border-radius:0;background:#0a0c0fb8;min-width:150px;padding:8px 8px 8px 12px;font-size:14px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;backdrop-filter:none;-webkit-backdrop-filter:none}
+:is(#viewBtn,#mapBtn,#rideBtn,#menuBtn):hover{background:#0a0c0fea;border-left-color:var(--ac)}
+:is(#viewBtn,#mapBtn,#rideBtn,#menuBtn)::after{border-radius:0;background:none;border:1px solid #ffffff59;color:#fff;font-size:10.5px;letter-spacing:.04em}
+#keys{font-size:12px;letter-spacing:.05em;text-transform:uppercase;line-height:2.1;max-width:calc(50vw - 200px)}
+#keys b{border-radius:0;background:none;border:1px solid #ffffff73;padding:0 6px;text-transform:none}
+#getIn,#sayNote,#focusNote{border-radius:0;border:0;border-left:2px solid var(--ac);background:#0a0c0fd0;letter-spacing:.06em;text-transform:uppercase;font-size:15px}
+#life{border-radius:0;border:1px solid #ffffff80;background:#00000080}#life i{background:#f1f3f4}
+#stars svg{width:24px;height:24px}
+#speed{font-weight:700;letter-spacing:0}#speed small{letter-spacing:.14em;text-transform:uppercase;font-size:13px}
+#ammo{border-radius:0;border:0;border-left:2px solid var(--ac);background:#0a0c0fb8;letter-spacing:.04em}
+body:not(.touch) #map{right:24px;top:auto;bottom:24px;width:210px;height:210px}
+body:not(.touch) #menuBtn{right:24px;top:22px;bottom:auto}
+body:not(.touch) #rideBtn{right:24px;top:58px;bottom:auto}
+body:not(.touch) #mapBtn{right:24px;top:94px;bottom:auto}
+body:not(.touch) #viewBtn{right:24px;top:130px;bottom:auto}
+body:not(.touch) #speed{right:258px;bottom:16px;font-size:46px}
+body:not(.touch) #life{left:50%;right:auto;top:auto;bottom:28px;transform:translateX(-50%);width:330px;height:12px}
+body:not(.touch) #ammo{left:50%;right:auto;bottom:52px;transform:translateX(-50%);font-size:22px;padding:5px 14px;white-space:nowrap}
+body:not(.touch) #stars{left:50%;right:auto;top:58px;transform:translateX(-50%)}
+.touch #compass{top:calc(8px + env(safe-area-inset-top));width:min(300px,30vw)}
+@media (max-width:700px){#compass{display:none}}
+/* the garage */
+#rides{left:50%;bottom:0;width:100vw;max-width:none;border-radius:0;padding:0 0 18px;background:linear-gradient(0deg,#07090bf5 70%,#07090bd9);border-top:1px solid #ffffff2e;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#rides .hd{display:flex;align-items:baseline;gap:16px;padding:14px max(28px,calc(50vw - 560px)) 0}
+#rides .hd span{font-size:22px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+#rides .hd em{font-style:normal;font-size:12px;letter-spacing:.1em;text-transform:uppercase;opacity:.55}
+#rides .tabs{gap:0;margin:8px 0 14px;padding:0 max(28px,calc(50vw - 560px));border-bottom:1px solid #ffffff1f}
+#rides .tabs button{padding:9px 18px 10px;font-size:14px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;opacity:.55;border-bottom:2px solid transparent;margin-bottom:-1px}
+#rides .tabs button:hover{opacity:.9}
+#rides .tabs button.on{opacity:1;color:var(--ac);border-color:var(--ac)}
+#rides .tabs .x{font-size:12px;opacity:.6}
+#rides .row{gap:10px;padding:0 max(28px,calc(50vw - 560px)) 4px;scrollbar-width:thin;scrollbar-color:#ffffff40 #0000;counter-reset:n}
+#rides .row button{position:relative;flex:0 0 176px;padding:0 0 10px;border:1px solid #ffffff1f;border-radius:0;background:linear-gradient(180deg,#ffffff14,#ffffff05);counter-increment:n;transition:border-color .12s,background .12s}
+#rides .row button::before{content:counter(n,decimal-leading-zero);position:absolute;left:9px;top:7px;font-size:11px;font-weight:600;letter-spacing:.08em;opacity:.45}
+#rides .row button:hover{border-color:#ffffff80;background:linear-gradient(180deg,#ffffff24,#ffffff0a)}
+#rides .row button[aria-pressed="true"]{border-color:var(--ac);background:linear-gradient(180deg,#f2a9002e,#f2a9000a)}
+#rides .row button[aria-pressed="true"]::after{content:"In use";position:absolute;right:0;top:0;padding:3px 7px 2px;font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#111;background:var(--ac)}
+#rides img{height:98px;margin:6px 0 4px;filter:drop-shadow(0 6px 6px #0009)}
+#rides .nm{padding:0 11px;font-size:16px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+#rides .tp{padding:0 11px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.6;margin-top:1px}
+.touch #rides{bottom:0;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+@media (max-width:700px){#rides .row button{flex-basis:138px}#rides img{height:72px}#rides .hd em{display:none}#rides .tabs button{padding:8px 10px 9px;font-size:13px}}
+@media (max-height:520px){#rides .hd{display:none}#rides img{height:60px}#rides .tabs{margin:2px 0 8px}}

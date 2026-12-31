@@ -12,6 +12,7 @@
 <div id="hud" hidden>
   <div id="place"><div id="area"></div><div id="street"></div><div id="streetKn"></div></div>
   <canvas id="map" width="360" height="360" title="Open the map (T)"></canvas>
+  <div id="compass" aria-hidden="true"><div class="tape"></div><i></i><b></b></div>
   <div id="speed"><span id="kmh">0</span><small>km/h</small><span id="alt" hidden></span></div>
   <div id="keys"><b>W</b> pedal <b>S</b> brake, hold to go back <b>A</b><b>D</b> steer <b>Shift</b> sprint <b>Space</b> bell <b>V</b> view <b>drag</b> look <b>M</b> sound</div>
   <div id="aim" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><b id="aimHit"></b></div>
@@ -25,7 +26,7 @@
   <button id="mapBtn" type="button" data-k="T" title="Open the map and click a place to go there (T)">Map</button>
   <button id="menuBtn" type="button" data-k="Esc" title="Stop the ride and open the menu: settings, controls, map (Esc)">Menu</button>
   <button id="rideBtn" type="button" data-k="1-4" title="Change what you ride (1, 2, 3, 4)">Change ride</button>
-  <div id="rides" role="dialog" aria-label="Change ride" hidden><div class="tabs"></div><div class="row"></div></div>
+  <div id="rides" role="dialog" aria-label="Change ride" hidden><div class="hd"><span>Garage</span><em>1 2 3 4 switch type &middot; Esc close</em></div><div class="tabs"></div><div class="row"></div></div>
   <div id="pad" hidden>
     <div id="steer" role="group" aria-label="Steer"><span class="l"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="r"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
     <button id="hornBtn" type="button" aria-label="Horn or bell">Horn</button>
